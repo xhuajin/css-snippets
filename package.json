@@ -1,0 +1,15 @@
+{
+  "name": "css-snippets",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "vp build && node scripts/copy-entry.mjs",
+    "check": "vp check src scripts vite.config.ts package.json tsconfig.json README.md",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@voidzero-dev/vite-plus-core": "^8.4.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "css-snippets",
+  "name": "CSS Snippets",
+  "nameI18n": {
+    "zh": "CSS 片段管理"
+  },
+  "version": "1.0.0",
+  "description": "Manage and apply multiple custom CSS snippets.",
+  "descriptionI18n": {
+    "zh": "管理并应用多个自定义 CSS 片段。"
+  },
+  "category": "appearance",
+  "author": "Community",
+  "icon": "braces",
+  "sdk": 1,
+  "permissions": [
+    "settings",
+    "views",
+    "workspace",
+    "editor:direct"
+  ]
+}
