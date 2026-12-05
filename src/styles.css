@@ -122,7 +122,7 @@
 }
 
 .morz-css-snippets__toggle {
-    opacity: .55;
+    opacity: 0.55;
 }
 
 .morz-css-snippets__row.is-selected .morz-css-snippets__toggle.is-enabled {
@@ -138,7 +138,7 @@
 .morz-css-snippets__empty {
     padding: 12px 8px;
     color: var(--text-muted, inherit);
-    font-size: .9em;
+    font-size: 0.9em;
 }
 
 .morz-css-snippets__editor-container {
@@ -150,7 +150,7 @@
     height: 100%;
     box-sizing: border-box;
     margin: 0;
-    padding: 18px 20px;
+    padding: 4px 20px 0;
     overflow: hidden;
 }
 
@@ -172,7 +172,7 @@
 .morz-css-snippets__actions {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 16px;
 }
 
@@ -184,8 +184,10 @@
     border: 0;
     cursor: pointer;
     font: inherit;
-    opacity: .55;
-    transition: opacity .18s ease-in-out, color .18s ease-in-out;
+    opacity: 0.55;
+    transition:
+        opacity 0.18s ease-in-out,
+        color 0.18s ease-in-out;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -203,13 +205,13 @@
 
 .morz-css-snippets__delete:disabled {
     cursor: default;
-    opacity: .5;
+    opacity: 0.5;
 }
 
 .morz-css-snippets__preview-heading {
     margin: 0;
     color: var(--ui-text, inherit);
-    font-size: 1.5em;
+    font-size: 1.55em;
     line-height: 1.3;
 }
 
@@ -224,34 +226,44 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
-    background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));
-    padding: 12px 0 12px 16px;
-    border: 1px solid var(--ui-border);
-    border-radius: 10px;
-    font-size: 13.5px;
-    line-height: 1.75;
-    font-family: var(--monospace);
 }
 
-.morz-css-snippets__textarea {
+.morz-css-snippets__editor-hint {
+    margin: 0;
+    color: var(--text-muted, var(--control-text-color));
+    font-size: 0.9em;
+}
+
+.morz-css-snippets__mokai-host {
     flex: 1;
     min-width: 0;
     min-height: 0;
     width: 100%;
     box-sizing: border-box;
-    resize: none;
     overflow: auto;
-    color: var(--control-text-color);
-    background: var(--code-block-bg,
-            var(--code-block-background, var(--ui-bg)));
-    padding: 12px 16px;
+    background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));
     border: 1px solid var(--ui-border);
     border-radius: 10px;
-    outline: none;
-    font-size: 13.5px;
-    line-height: 1.65;
+    margin-top: 12px;
+    color: var(--control-text-color);
+}
+
+.morz-css-snippets__mokai-host .mokai {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 12px 0 0;
+    color: inherit;
     font-family: var(--monospace);
-    tab-size: 2;
+}
+
+.morz-css-snippets__mokai-host .mokai-editor {
+    font: inherit;
+    line-height: 20px;
+    white-space: pre;
+}
+
+.morz-css-snippets__mokai-host .mokai-editor::-webkit-scrollbar:horizontal {
+    display: none;
 }
 
 .morz-css-snippets__editor-host .cm-editor,
@@ -284,59 +296,111 @@
 
 .morz-css-snippets .morz-css-snippets__editor-container .md-math-source-toggle.md-plugin-source-toggle,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-first.md-code-header-line,
-.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-last {
-    display: none;
-}
-
+.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-last,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header .md-code-title {
     display: none;
 }
 
 .morz-css-snippets .morz-css-snippets__editor-container #write code {
-    /* background: var(--code-block-bg, var(--code-block-background, var(--ui-bg))); */
     background: transparent;
 }
 
-.morz-css-snippets__editor-host .css-snippets-preview-code {
-    margin: 0;
-    overflow: auto;
-    white-space: pre;
+.editor-pane:has(>section.plugin-view[aria-label="CSS Snippets"]:not([hidden]))+.statusbar :is(.status-diag,
+    .status-words,
+    .status-unresolved,
+    .plugin-status-item) {
+    display: none;
 }
 
-.morz-css-snippets__editor-host .css-snippets-token-comment {
-    color: var(--text-muted, #7a7a7a);
-    font-style: italic;
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-string {
-    color: var(--syntax-string, #a31515);
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-at-rule,
-.morz-css-snippets__editor-host .css-snippets-token-keyword {
-    color: var(--syntax-keyword, #af00db);
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-property {
-    color: var(--syntax-property, #0451a5);
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-number,
-.morz-css-snippets__editor-host .css-snippets-token-color {
-    color: var(--syntax-number, #098658);
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-selector {
-    color: var(--syntax-type, #800000);
-}
-
-.morz-css-snippets__editor-host .css-snippets-token-punctuation {
-    color: var(--syntax-punctuation, var(--control-text-color));
-}
 
 @media (max-width: 560px) {
     .morz-css-snippets {
         grid-template-columns: minmax(130px, 36%) minmax(0, 1fr);
     }
+}
+
+/* mokai styles */
+.mokai {
+    display: flex;
+    font-family: var(--monospace);
+    letter-spacing: normal;
+    min-height: 0;
+    padding: 20px;
+    width: 100%;
+}
+
+.mokai-editor {
+    flex-grow: 1;
+    font-size: 14px;
+    font-weight: 400;
+    height: 100%;
+    line-height: 20px;
+    overflow: auto;
+    overflow-wrap: normal;
+    outline: none;
+    width: 100%;
+    white-space: pre;
+    /* pre-wrap */
+    word-wrap: normal;
+}
+
+.mokai-gutters {
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    width: 44px;
+    user-select: none;
+}
+
+.mokai-lines {
+    bottom: 0px;
+    color: currentColor;
+    font-size: 12px;
+    line-height: 20px;
+    opacity: 0.5;
+    overflow: hidden;
+    padding-right: 16px;
+    position: absolute;
+    right: 0px;
+    text-align: right;
+    top: 0px;
+}
+
+.mokai-lines>div {
+    margin-bottom: 4px;
+    min-height: 16px;
+}
+
+.mokai-lines>div:not(:first-child) {
+    margin-top: 4px;
+}
+
+/* Terrible hack to hide last empty line in editor */
+.mokai-editor .line:last-child,
+.mokai-lines>div:last-child {
+    display: none !important;
+}
+
+/* Editor scrollbar */
+.mokai-editor::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.mokai-editor::-webkit-scrollbar-track {
+    background-color: transparent;
+}
+
+.mokai-editor::-webkit-scrollbar-thumb {
+    background-color: currentColor;
+    border-radius: 16px;
+}
+
+.mokai-editor::-webkit-scrollbar-button {
+    display: none;
+}
+
+.mokai-editor::-webkit-scrollbar-corner {
+    background-color: transparent;
 }

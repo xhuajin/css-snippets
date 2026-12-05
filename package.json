@@ -7,6 +7,9 @@
     "check": "vp check src scripts vite.config.ts package.json tsconfig.json README.md",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "mokai": "^0.6.1"
+  },
   "devDependencies": {
     "@voidzero-dev/vite-plus-core": "^8.4.0",
     "typescript": "^7.0.2",

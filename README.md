@@ -30,3 +30,6 @@ npm run build -- --copy
 
 Use `npm run build` rather than `vp build` to run this post-build step. The host
 SDK is provided by Morz and is not bundled as a runtime dependency.
+
+Mokai is bundled with the plugin from the project dependency; no network access
+is needed to load the editor.

@@ -31,7 +31,8 @@ export interface SnippetLabels {
   edit: string;
   preview: string;
   editor: string;
-  textareaPlaceholder: string;
+  editorHint: string;
+  editorInitError: string;
   untitled: string;
   empty: string;
   saveError: string;
