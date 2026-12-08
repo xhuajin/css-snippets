@@ -394,37 +394,59 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			editorContainer.className = "morz-css-snippets__editor-container";
 			const previewHeading = document.createElement("h2");
 			previewHeading.className = "morz-css-snippets__preview-heading";
+			const previewTitle = document.createElement("span");
+			const enabledBadge = document.createElement("button");
+			enabledBadge.type = "button";
+			enabledBadge.className = "morz-css-snippets__enabled-badge";
+			enabledBadge.setAttribute("aria-live", "polite");
+			const badgeDot = document.createElement("span");
+			badgeDot.className = "morz-css-snippets__enabled-dot";
+			badgeDot.setAttribute("aria-hidden", "true");
+			const badgeText = document.createElement("span");
+			enabledBadge.append(badgeDot, badgeText);
+			previewHeading.append(previewTitle, enabledBadge);
 			const previewDescription = document.createElement("p");
 			previewDescription.className = "morz-css-snippets__preview-description";
 			const actions = document.createElement("div");
 			actions.className = "morz-css-snippets__actions";
+			const moveUpButton = document.createElement("button");
+			moveUpButton.type = "button";
+			moveUpButton.className = "morz-css-snippets__move";
+			moveUpButton.title = labels.moveUp;
+			moveUpButton.setAttribute("aria-label", labels.moveUp);
+			const moveUpLabel = document.createElement("span");
+			moveUpLabel.className = "morz-css-snippets__move-label";
+			moveUpLabel.textContent = labels.moveUp;
+			moveUpButton.append(createSvg([["path", { d: "M12 19V5M5 12l7-7 7 7" }]]), moveUpLabel);
+			const moveDownButton = document.createElement("button");
+			moveDownButton.type = "button";
+			moveDownButton.className = "morz-css-snippets__move";
+			moveDownButton.title = labels.moveDown;
+			moveDownButton.setAttribute("aria-label", labels.moveDown);
+			const moveDownLabel = document.createElement("span");
+			moveDownLabel.className = "morz-css-snippets__move-label";
+			moveDownLabel.textContent = labels.moveDown;
+			moveDownButton.append(createSvg([["path", { d: "M12 5v14M19 12l-7 7-7-7" }]]), moveDownLabel);
 			const deleteButton = document.createElement("button");
 			deleteButton.type = "button";
 			deleteButton.className = "morz-css-snippets__delete";
-			deleteButton.textContent = "";
-			deleteButton.append(createSvg([
+			const deleteIcon = createSvg([
 				["path", { d: "M6 7h12" }],
 				["path", { d: "M10 11v6" }],
 				["path", { d: "M14 11v6" }],
 				["path", { d: "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12" }],
 				["path", { d: "M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" }]
-			]));
-			deleteButton.append(labels.delete);
+			]);
 			deleteButton.title = labels.delete;
 			deleteButton.setAttribute("aria-label", labels.delete);
+			const deleteLabel = document.createElement("span");
+			deleteLabel.className = "morz-css-snippets__delete-label";
+			deleteLabel.textContent = labels.delete;
+			deleteButton.append(deleteIcon, deleteLabel);
 			const modeButton = document.createElement("button");
 			modeButton.type = "button";
 			modeButton.className = "morz-css-snippets__mode";
-			modeButton.textContent = "";
-			modeButton.append(createSvg([
-				["path", { d: "M4 7h16" }],
-				["path", { d: "M4 12h16" }],
-				["path", { d: "M4 17h16" }]
-			]));
-			modeButton.append(labels.edit);
-			modeButton.title = labels.edit;
-			modeButton.setAttribute("aria-label", labels.edit);
-			actions.append(deleteButton, modeButton);
+			actions.append(moveUpButton, moveDownButton, modeButton, deleteButton);
 			const editorHost = document.createElement("div");
 			editorHost.className = "morz-css-snippets__editor-host";
 			editorHost.classList.add("morz-css-snippets__mokai-host");
@@ -441,6 +463,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			container.replaceChildren(root);
 			container.classList.add("snippets-view-body");
 			let isEditing = false;
+			let isDeleteConfirming = false;
 			let selectedSnippet = snippets.find((snippet) => snippet.id === state.selectedId);
 			let codeEditor = null;
 			let codeEditorSnippetId = null;
@@ -453,7 +476,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				return {
 					language: "css",
 					lineNumbers: true,
-					tabSize: 2,
+					tabSize: 4,
 					highlight: (code) => highlightCss(code),
 					className: getEditorThemeClass(),
 					readOnly,
@@ -485,7 +508,13 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 					name: labels.untitled,
 					description: ""
 				};
-				previewHeading.textContent = metadata.name;
+				previewTitle.textContent = metadata.name;
+				enabledBadge.classList.toggle("is-enabled", Boolean(selectedSnippet?.enabled));
+				badgeText.textContent = selectedSnippet?.enabled ? "ON" : "OFF";
+				enabledBadge.title = selectedSnippet?.enabled ? labels.disable : labels.enable;
+				enabledBadge.setAttribute("aria-label", `${selectedSnippet?.enabled ? labels.disable : labels.enable}: ${metadata.name}`);
+				enabledBadge.setAttribute("aria-pressed", String(Boolean(selectedSnippet?.enabled)));
+				enabledBadge.disabled = !selectedSnippet;
 				previewDescription.textContent = metadata.description;
 				previewDescription.hidden = !metadata.description;
 				previewEditor?.set(getSnippetCode(selectedSnippet?.content || "").trim());
@@ -498,29 +527,31 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 					}
 					codeEditorSnippetId = selectedSnippet?.id || null;
 				}
-				modeButton.textContent = "";
-				if (isEditing) {
-					modeButton.append(createSvg([
-						["path", { d: "M4 7h16" }],
-						["path", { d: "M4 12h16" }],
-						["path", { d: "M4 17h16" }]
-					]));
-					modeButton.append(labels.preview);
-				} else {
-					modeButton.append(createSvg([
-						["path", { d: "M4 7h16" }],
-						["path", { d: "M4 12h16" }],
-						["path", { d: "M4 17h16" }]
-					]));
-					modeButton.append(labels.edit);
-				}
+				const modeLabel = isEditing ? labels.preview : labels.edit;
+				modeButton.replaceChildren(createSvg(isEditing ? [["path", { d: "M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" }], ["circle", {
+					cx: "12",
+					cy: "12",
+					r: "2.5"
+				}]] : [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" }]]), document.createTextNode(modeLabel));
+				modeButton.title = modeLabel;
+				modeButton.setAttribute("aria-label", modeLabel);
 				modeButton.disabled = !selectedSnippet;
 				deleteButton.disabled = !selectedSnippet;
+				const selectedIndex = snippets.findIndex((snippet) => snippet.id === state.selectedId);
+				moveUpButton.disabled = selectedIndex <= 0;
+				moveDownButton.disabled = selectedIndex < 0 || selectedIndex >= snippets.length - 1;
 				editorHost.hidden = isEditing || !selectedSnippet;
 				editorHint.hidden = !isEditing || !selectedSnippet;
 				mokaiHost.hidden = !isEditing || !selectedSnippet;
 				previewHeading.hidden = isEditing || !selectedSnippet;
+				enabledBadge.hidden = isEditing || !selectedSnippet;
 				previewDescription.hidden = isEditing || !metadata.description || !selectedSnippet;
+			}
+			function resetDeleteConfirmation() {
+				isDeleteConfirming = false;
+				deleteButton.classList.remove("is-confirming");
+				deleteButton.title = labels.delete;
+				deleteButton.replaceChildren(deleteIcon, deleteLabel);
 			}
 			function ensureCodeEditor() {
 				if (codeEditor) {
@@ -549,13 +580,60 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				}
 			}
 			modeButton.addEventListener("click", () => {
+				resetDeleteConfirmation();
 				isEditing = !isEditing;
 				setEditorDocument();
 				if (isEditing) ensureCodeEditor();
 			});
+			enabledBadge.addEventListener("click", () => {
+				if (!selectedSnippet) return;
+				resetDeleteConfirmation();
+				selectedSnippet.enabled = !selectedSnippet.enabled;
+				applyEnabledStyles();
+				setEditorDocument();
+				renderList();
+				persist();
+			});
+			moveUpButton.addEventListener("click", () => {
+				resetDeleteConfirmation();
+				const index = snippets.findIndex((snippet) => snippet.id === state.selectedId);
+				if (index <= 0) return;
+				[snippets[index - 1], snippets[index]] = [snippets[index], snippets[index - 1]];
+				applyEnabledStyles();
+				renderList();
+				setEditorDocument();
+				persist();
+			});
+			moveDownButton.addEventListener("click", () => {
+				resetDeleteConfirmation();
+				const index = snippets.findIndex((snippet) => snippet.id === state.selectedId);
+				if (index < 0 || index >= snippets.length - 1) return;
+				[snippets[index], snippets[index + 1]] = [snippets[index + 1], snippets[index]];
+				applyEnabledStyles();
+				renderList();
+				setEditorDocument();
+				persist();
+			});
 			deleteButton.addEventListener("click", () => {
+				if (!isDeleteConfirming) {
+					isDeleteConfirming = true;
+					deleteButton.classList.add("is-confirming");
+					deleteButton.replaceChildren(createSvg([
+						["path", { d: "M6 7h12" }],
+						["path", { d: "M10 11v6" }],
+						["path", { d: "M14 11v6" }],
+						["path", { d: "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12" }],
+						["path", { d: "M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" }]
+					]), document.createTextNode(labels.confirmDelete));
+					const timer = setTimeout(() => {
+						resetDeleteConfirmation();
+					}, 3500);
+					ctx.onDispose(() => clearTimeout(timer));
+					return;
+				}
 				const index = snippets.findIndex((snippet) => snippet.id === state.selectedId);
 				if (index < 0) return;
+				resetDeleteConfirmation();
 				snippets.splice(index, 1);
 				const nextSnippet = snippets[Math.min(index, snippets.length - 1)] || null;
 				state.selectedId = nextSnippet ? nextSnippet.id : null;
@@ -567,6 +645,8 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			});
 			setEditorDocument();
 			function renderList() {
+				const previousPositions = /* @__PURE__ */ new Map();
+				for (const row of list.querySelectorAll(".morz-css-snippets__row")) if (row.dataset.snippetId) previousPositions.set(row.dataset.snippetId, row.getBoundingClientRect().top);
 				list.replaceChildren();
 				if (!snippets.length) {
 					const empty = document.createElement("div");
@@ -578,6 +658,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				snippets.forEach((snippet, index) => {
 					const row = document.createElement("div");
 					row.className = "morz-css-snippets__row";
+					row.dataset.snippetId = snippet.id;
 					const indexLabel = document.createElement("span");
 					indexLabel.className = "morz-css-snippets__index";
 					indexLabel.textContent = index < 9 ? `0${index + 1}` : String(index + 1);
@@ -593,6 +674,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 						selectButton.setAttribute("aria-current", "true");
 					}
 					selectButton.addEventListener("click", () => {
+						resetDeleteConfirmation();
 						state.selectedId = snippet.id;
 						setEditorDocument();
 						renderList();
@@ -616,6 +698,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 						r: "9"
 					}]]));
 					toggleButton.addEventListener("click", () => {
+						resetDeleteConfirmation();
 						snippet.enabled = !snippet.enabled;
 						applyEnabledStyles();
 						renderList();
@@ -624,16 +707,27 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 					row.append(selectButton, toggleButton);
 					list.append(row);
 				});
+				if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) for (const row of list.querySelectorAll(".morz-css-snippets__row")) {
+					const previousTop = previousPositions.get(row.dataset.snippetId || "");
+					if (previousTop === void 0) continue;
+					const offset = previousTop - row.getBoundingClientRect().top;
+					if (Math.abs(offset) < 1) continue;
+					row.animate([{ transform: `translateY(${offset}px)` }, { transform: "translateY(0)" }], {
+						duration: 180,
+						easing: "ease-out"
+					});
+				}
 			}
 			addButton.addEventListener("click", () => {
 				const snippet = {
 					id: createSnippetId(),
-					content: "/*\n  Untitled Snippet\n  Some description to explain the purpose of this snippet.\n*/\n",
+					content: "/*\n    Untitled Snippet\n    Some description to explain the purpose of this snippet.\n*/\n",
 					enabled: false
 				};
 				snippets.push(snippet);
 				state.selectedId = snippet.id;
 				isEditing = true;
+				resetDeleteConfirmation();
 				setEditorDocument();
 				applyEnabledStyles();
 				renderList();
@@ -670,7 +764,7 @@ function validateStoredSnippets(value) {
 	});
 }
 // src/styles.css?raw
-var styles_default = ".plugin-view-header:has(+ .plugin-view-body.snippets-view-body > .morz-css-snippets) {\n    display: none;\n}\n\n.snippets-view-body {\n    overflow: hidden;\n    padding: 32px 32px 0;\n}\n\n.morz-css-snippets {\n    display: grid;\n    grid-template-columns: 220px minmax(0, 1fr);\n    gap: 36px;\n    width: 100%;\n    height: 100%;\n    min-height: 0;\n    color: var(--text-color);\n    background: var(--ui-bg);\n}\n\n.morz-css-snippets__aside {\n    display: flex;\n    flex-direction: column;\n    min-height: 0;\n}\n\n.morz-css-snippets__heading {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    font-size: 12px;\n    font-family: var(--monospace);\n    color: var(--control-text-color);\n    padding-bottom: 14px;\n    margin-bottom: 10px;\n    border-bottom: 1px solid var(--ui-border);\n}\n\n.morz-css-snippets__add,\n.morz-css-snippets__toggle {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    flex: 0 0 auto;\n    width: 24px;\n    height: 18px;\n    padding: 0;\n    color: inherit;\n    background: transparent;\n    border: 0;\n    border-radius: 6px;\n    cursor: pointer;\n}\n\n.morz-css-snippets__add svg {\n    width: 18px;\n    height: 18px;\n}\n\n.morz-css-snippets__delete svg,\n.morz-css-snippets__mode svg {\n    width: 16px;\n    height: 16px;\n}\n\n.morz-css-snippets__list {\n    display: flex;\n    flex: 1;\n    flex-direction: column;\n    gap: 2px;\n    min-height: 0;\n    padding: 0;\n    overflow-y: scroll;\n    overflow-x: hidden;\n}\n\n.morz-css-snippets__list::-webkit-scrollbar {\n    display: none;\n    width: 0;\n}\n\n.morz-css-snippets__row {\n    display: flex;\n    align-items: center;\n    gap: 12px;\n    padding: 7px 0;\n    line-height: 20px;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n}\n\n.morz-css-snippets__index {\n    font-size: 12px;\n    font-family: var(--monospace);\n    padding: 0;\n    margin: 0;\n    color: var(--control-text-color);\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__index {\n    color: var(--ui-accent);\n}\n\n.morz-css-snippets__select {\n    flex: 1;\n    min-width: 0;\n    padding: 0;\n    overflow: hidden;\n    color: var(--control-text-color);\n    text-align: left;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n    background: transparent;\n    border: 0;\n    border-radius: 6px;\n    cursor: pointer;\n    font-family: var(--ui-font);\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__select {\n    color: var(--ui-text);\n}\n\n.morz-css-snippets__toggle {\n    opacity: 0.55;\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__toggle.is-enabled {\n    color: var(--primary-color, inherit);\n    opacity: 1;\n}\n\n.morz-css-snippets__toggle svg {\n    width: 17px;\n    height: 17px;\n}\n\n.morz-css-snippets__empty {\n    padding: 12px 8px;\n    color: var(--text-muted, inherit);\n    font-size: 0.9em;\n}\n\n.morz-css-snippets__editor-container {\n    display: flex;\n    flex-direction: column;\n    gap: 12px;\n    min-width: 0;\n    min-height: 0;\n    height: 100%;\n    box-sizing: border-box;\n    margin: 0;\n    padding: 4px 20px 0;\n    overflow: hidden;\n}\n\n/* .morz-css-snippets__mode {\n    align-self: flex-end;\n    padding: 6px 12px;\n    color: var(--control-text-color);\n    background: transparent;\n    border: 1px solid var(--ui-border);\n    border-radius: 6px;\n    cursor: pointer;\n    font: inherit;\n}\n\n.morz-css-snippets__mode:hover {\n    background: var(--ui-hover, rgba(127, 127, 127, .14));\n} */\n\n.morz-css-snippets__actions {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    gap: 16px;\n}\n\n.morz-css-snippets__mode,\n.morz-css-snippets__delete {\n    padding: 0;\n    color: var(--control-text-color);\n    background: transparent;\n    border: 0;\n    cursor: pointer;\n    font: inherit;\n    opacity: 0.55;\n    transition:\n        opacity 0.18s ease-in-out,\n        color 0.18s ease-in-out;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 4px;\n}\n\n.morz-css-snippets__delete:hover:not(:disabled) {\n    opacity: 1;\n    color: #800f17;\n}\n\n.morz-css-snippets__mode:hover {\n    opacity: 1;\n}\n\n.morz-css-snippets__delete:disabled {\n    cursor: default;\n    opacity: 0.5;\n}\n\n.morz-css-snippets__preview-heading {\n    margin: 0;\n    color: var(--ui-text, inherit);\n    font-size: 1.55em;\n    line-height: 1.3;\n}\n\n.morz-css-snippets__preview-description {\n    margin: 0;\n    color: var(--text-muted, var(--control-text-color));\n    white-space: pre-wrap;\n}\n\n.morz-css-snippets__editor-host {\n    flex: 1;\n    min-width: 0;\n    min-height: 0;\n    overflow: auto;\n}\n\n.morz-css-snippets__editor-hint {\n    margin: 0;\n    color: var(--text-muted, var(--control-text-color));\n    font-size: 0.9em;\n}\n\n.morz-css-snippets__mokai-host {\n    flex: 1;\n    min-width: 0;\n    min-height: 0;\n    width: 100%;\n    box-sizing: border-box;\n    overflow: auto;\n    background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));\n    border: 1px solid var(--ui-border);\n    border-radius: 10px;\n    margin-top: 12px;\n    color: var(--control-text-color);\n}\n\n.morz-css-snippets__mokai-host .mokai {\n    height: 100%;\n    box-sizing: border-box;\n    padding: 12px 0 0;\n    color: inherit;\n    font-family: var(--monospace);\n}\n\n.morz-css-snippets__mokai-host .mokai-editor {\n    font: inherit;\n    line-height: 20px;\n    white-space: pre;\n}\n\n.morz-css-snippets__mokai-host .mokai-editor::-webkit-scrollbar:horizontal {\n    display: none;\n}\n\n.morz-css-snippets__editor-host .cm-editor,\n.morz-css-snippets__editor-host .cm-scroller,\n.morz-css-snippets__editor-host .md-plugin-block {\n    background: transparent;\n}\n\n.morz-css-snippets__editor-host .md-plugin-block {\n    border: none;\n    padding: 0;\n}\n\n.morz-css-snippets__editor-host #write.cc-surface,\n.morz-css-snippets__editor-host #write .cm-editor,\n.morz-css-snippets__editor-host #write .cm-scroller {\n    min-height: 100%;\n    height: 100%;\n    max-height: 100%;\n    background: transparent;\n    border: none;\n}\n\n.morz-css-snippets__editor-host .cm-content {\n    padding: 0;\n    font-family: var(--monospace);\n    font-size: 13.5px;\n    line-height: 1.65;\n}\n\n.morz-css-snippets .morz-css-snippets__editor-container .md-math-source-toggle.md-plugin-source-toggle,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-first.md-code-header-line,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-last,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header .md-code-title {\n    display: none;\n}\n\n.morz-css-snippets .morz-css-snippets__editor-container #write code {\n    background: transparent;\n}\n\n.editor-pane:has(>section.plugin-view[aria-label=\"CSS Snippets\"]:not([hidden]))+.statusbar :is(.status-diag,\n    .status-words,\n    .status-unresolved,\n    .plugin-status-item) {\n    display: none;\n}\n\n\n@media (max-width: 560px) {\n    .morz-css-snippets {\n        grid-template-columns: minmax(130px, 36%) minmax(0, 1fr);\n    }\n}\n\n/* mokai styles */\n.mokai {\n    display: flex;\n    font-family: var(--monospace);\n    letter-spacing: normal;\n    min-height: 0;\n    padding: 20px;\n    width: 100%;\n}\n\n.mokai-editor {\n    flex-grow: 1;\n    font-size: 14px;\n    font-weight: 400;\n    height: 100%;\n    line-height: 20px;\n    overflow: auto;\n    overflow-wrap: normal;\n    outline: none;\n    width: 100%;\n    white-space: pre;\n    /* pre-wrap */\n    word-wrap: normal;\n}\n\n.mokai-gutters {\n    min-height: 0;\n    overflow: hidden;\n    position: relative;\n    width: 44px;\n    user-select: none;\n}\n\n.mokai-lines {\n    bottom: 0px;\n    color: currentColor;\n    font-size: 12px;\n    line-height: 20px;\n    opacity: 0.5;\n    overflow: hidden;\n    padding-right: 16px;\n    position: absolute;\n    right: 0px;\n    text-align: right;\n    top: 0px;\n}\n\n.mokai-lines>div {\n    margin-bottom: 4px;\n    min-height: 16px;\n}\n\n.mokai-lines>div:not(:first-child) {\n    margin-top: 4px;\n}\n\n/* Terrible hack to hide last empty line in editor */\n.mokai-editor .line:last-child,\n.mokai-lines>div:last-child {\n    display: none !important;\n}\n\n/* Editor scrollbar */\n.mokai-editor::-webkit-scrollbar {\n    width: 8px;\n    height: 8px;\n}\n\n.mokai-editor::-webkit-scrollbar-track {\n    background-color: transparent;\n}\n\n.mokai-editor::-webkit-scrollbar-thumb {\n    background-color: currentColor;\n    border-radius: 16px;\n}\n\n.mokai-editor::-webkit-scrollbar-button {\n    display: none;\n}\n\n.mokai-editor::-webkit-scrollbar-corner {\n    background-color: transparent;\n}";
+var styles_default = ".plugin-view-header:has(+ .plugin-view-body.snippets-view-body > .morz-css-snippets) {\n    display: none;\n}\n\n.snippets-view-body {\n    overflow: hidden;\n    padding: 32px 32px 0;\n}\n\n.morz-css-snippets {\n    display: grid;\n    grid-template-columns: 220px minmax(0, 1fr);\n    gap: 36px;\n    width: 100%;\n    height: 100%;\n    min-height: 0;\n    color: var(--text-color);\n    background: var(--ui-bg);\n}\n\n.morz-css-snippets__aside {\n    display: flex;\n    flex-direction: column;\n    min-height: 0;\n}\n\n.morz-css-snippets__heading {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    font-size: 12px;\n    font-family: var(--monospace);\n    color: var(--control-text-color);\n    padding-bottom: 14px;\n    padding-left: 7px;\n    margin-bottom: 10px;\n    border-bottom: 1px solid var(--ui-border);\n}\n\n.morz-css-snippets__add,\n.morz-css-snippets__toggle {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    flex: 0 0 auto;\n    width: 24px;\n    height: 18px;\n    padding: 0;\n    color: inherit;\n    background: transparent;\n    border: 0;\n    border-radius: 6px;\n    cursor: pointer;\n}\n\n.morz-css-snippets__add svg {\n    width: 18px;\n    height: 18px;\n}\n\n.morz-css-snippets__move svg,\n.morz-css-snippets__delete svg,\n.morz-css-snippets__mode svg {\n    width: 16px;\n    height: 16px;\n}\n\n.morz-css-snippets__list {\n    display: flex;\n    flex: 1;\n    flex-direction: column;\n    gap: 2px;\n    min-height: 0;\n    padding: 0;\n    overflow-y: scroll;\n    overflow-x: hidden;\n}\n\n.morz-css-snippets__list::-webkit-scrollbar {\n    display: none;\n    width: 0;\n}\n\n.morz-css-snippets__row {\n    display: flex;\n    align-items: center;\n    gap: 12px;\n    padding: 7px 0 7px 7px;\n    border-radius: 4px;\n    line-height: 20px;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n    background: transparent;\n}\n\n.morz-css-snippets__row.is-selected {\n    background: var(--ui-active);\n}\n\n.morz-css-snippets__index {\n    font-size: 12px;\n    font-family: var(--monospace);\n    padding: 0;\n    margin: 0;\n    color: var(--control-text-color);\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__index {\n    color: var(--ui-accent);\n}\n\n.morz-css-snippets__select {\n    flex: 1;\n    min-width: 0;\n    padding: 0;\n    overflow: hidden;\n    color: var(--control-text-color);\n    text-align: left;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n    background: transparent;\n    border: 0;\n    border-radius: 6px;\n    cursor: pointer;\n    font-family: var(--ui-font);\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__select {\n    color: var(--ui-text);\n}\n\n.morz-css-snippets__toggle {\n    opacity: 0.55;\n}\n\n.morz-css-snippets__row.is-selected .morz-css-snippets__toggle {\n    color: var(--primary-color, inherit);\n    opacity: 1;\n}\n\n.morz-css-snippets__toggle svg {\n    width: 17px;\n    height: 17px;\n}\n\n.morz-css-snippets__empty {\n    padding: 12px 8px;\n    color: var(--text-muted, inherit);\n    font-size: 0.9em;\n}\n\n.morz-css-snippets__editor-container {\n    display: flex;\n    flex-direction: column;\n    gap: 12px;\n    min-width: 0;\n    min-height: 0;\n    height: 100%;\n    box-sizing: border-box;\n    margin: 0;\n    padding: 4px 20px 0;\n    overflow: hidden;\n}\n\n/* .morz-css-snippets__mode {\n    align-self: flex-end;\n    padding: 6px 12px;\n    color: var(--control-text-color);\n    background: transparent;\n    border: 1px solid var(--ui-border);\n    border-radius: 6px;\n    cursor: pointer;\n    font: inherit;\n}\n\n.morz-css-snippets__mode:hover {\n    background: var(--ui-hover, rgba(127, 127, 127, .14));\n} */\n\n.morz-css-snippets__actions {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    gap: 8px;\n}\n\n.morz-css-snippets__move,\n.morz-css-snippets__mode,\n.morz-css-snippets__delete {\n    padding: 4px 8px;\n    color: var(--control-text-color);\n    background: transparent;\n    border: 0;\n    cursor: pointer;\n    font: inherit;\n    opacity: 0.55;\n    transition:\n        opacity 0.18s ease-in-out,\n        color 0.18s ease-in-out,\n        border-color 0.18s ease-in-out;\n    display: inline-flex;\n    align-items: flex-end;\n    justify-content: center;\n    gap: 4px;\n}\n\n.morz-css-snippets__move:hover:not(:disabled),\n.morz-css-snippets__mode:hover:not(:disabled) {\n    opacity: 1;\n}\n\n.morz-css-snippets__move:disabled,\n.morz-css-snippets__mode:disabled {\n    cursor: default;\n    opacity: 0.25;\n}\n\n.morz-css-snippets__delete:hover:not(:disabled) {\n    opacity: 1;\n    color: #800f17;\n}\n\n.morz-css-snippets__delete.is-confirming {\n    opacity: 1;\n    color: #800f17;\n}\n\n.morz-css-snippets__delete-label[hidden] {\n    display: none;\n}\n\n.morz-css-snippets__delete-label {\n    white-space: nowrap;\n}\n\n.morz-css-snippets__move:focus-visible,\n.morz-css-snippets__mode:focus-visible,\n.morz-css-snippets__delete:focus-visible,\n.morz-css-snippets__enabled-badge:focus-visible {\n    outline: 2px solid var(--ui-accent);\n    outline-offset: 2px;\n}\n\n.morz-css-snippets__preview-heading {\n    display: flex;\n    align-items: center;\n    gap: 16px;\n}\n\n.morz-css-snippets__enabled-badge {\n    display: inline-flex;\n    align-items: center;\n    gap: 6px;\n    padding: 7px 4px 2px;\n    color: var(--ui-muted);\n    background: transparent;\n    border: 0;\n    cursor: pointer;\n    font-family: var(--monospace);\n    font-size: 10px;\n    font-weight: 600;\n    line-height: 1.2;\n    letter-spacing: 0.05em;\n}\n\n.morz-css-snippets__enabled-badge.is-enabled {\n    color: var(--ui-accent);\n}\n\n.morz-css-snippets__enabled-badge:disabled {\n    cursor: default;\n}\n\n.morz-css-snippets__enabled-dot {\n    width: 6px;\n    height: 6px;\n    flex: 0 0 6px;\n    background: currentColor;\n    border-radius: 50%;\n    box-shadow: 0 0 2px 0.5px currentColor;\n}\n\n.morz-css-snippets__enabled-badge[hidden] {\n    display: none;\n}\n\n.morz-css-snippets__mode:hover {\n    opacity: 1;\n}\n\n.morz-css-snippets__delete:disabled {\n    cursor: default;\n    opacity: 0.5;\n}\n\n.morz-css-snippets__preview-heading {\n    margin: 0;\n    color: var(--ui-text, inherit);\n    font-size: 1.55em;\n    line-height: 1.3;\n}\n\n.morz-css-snippets__preview-description {\n    margin: 0;\n    color: var(--text-muted, var(--control-text-color));\n    white-space: pre-wrap;\n}\n\n.morz-css-snippets__editor-host {\n    flex: 1;\n    min-width: 0;\n    min-height: 0;\n    overflow: auto;\n}\n\n.morz-css-snippets__editor-hint {\n    margin: 0;\n    color: var(--text-muted, var(--control-text-color));\n    font-size: 0.9em;\n}\n\n.morz-css-snippets__mokai-host {\n    flex: 1;\n    min-width: 0;\n    min-height: 0;\n    width: 100%;\n    box-sizing: border-box;\n    overflow: auto;\n    background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));\n    border: 1px solid var(--ui-border);\n    border-radius: 10px;\n    margin-top: 12px;\n    color: var(--control-text-color);\n}\n\n.morz-css-snippets__mokai-host .mokai {\n    height: 100%;\n    box-sizing: border-box;\n    padding: 12px 0 0;\n    color: inherit;\n    font-family: var(--monospace);\n}\n\n.morz-css-snippets__mokai-host .mokai-editor {\n    font: inherit;\n    line-height: 20px;\n    white-space: pre;\n}\n\n.morz-css-snippets__mokai-host .mokai-editor::-webkit-scrollbar:horizontal {\n    display: none;\n}\n\n.morz-css-snippets__editor-host .cm-editor,\n.morz-css-snippets__editor-host .cm-scroller,\n.morz-css-snippets__editor-host .md-plugin-block {\n    background: transparent;\n}\n\n.morz-css-snippets__editor-host .md-plugin-block {\n    border: none;\n    padding: 0;\n}\n\n.morz-css-snippets__editor-host #write.cc-surface,\n.morz-css-snippets__editor-host #write .cm-editor,\n.morz-css-snippets__editor-host #write .cm-scroller {\n    min-height: 100%;\n    height: 100%;\n    max-height: 100%;\n    background: transparent;\n    border: none;\n}\n\n.morz-css-snippets__editor-host .cm-content {\n    padding: 0;\n    font-family: var(--monospace);\n    font-size: 13.5px;\n    line-height: 1.65;\n}\n\n.morz-css-snippets .morz-css-snippets__editor-container .md-math-source-toggle.md-plugin-source-toggle,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-first.md-code-header-line,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-last,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header,\n.morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header .md-code-title {\n    display: none;\n}\n\n.morz-css-snippets .morz-css-snippets__editor-container #write code {\n    background: transparent;\n}\n\n.editor-pane:has(> section.plugin-view[aria-label=\"CSS Snippets\"]:not([hidden]))+.statusbar :is(.status-diag, .status-words, .status-unresolved, .plugin-status-item) {\n    display: none;\n}\n\n@media (max-width: 560px) {\n    .morz-css-snippets {\n        grid-template-columns: minmax(130px, 36%) minmax(0, 1fr);\n    }\n}\n\n/* mokai styles */\n.mokai {\n    display: flex;\n    font-family: var(--monospace);\n    letter-spacing: normal;\n    min-height: 0;\n    padding: 20px;\n    width: 100%;\n}\n\n.mokai-editor {\n    flex-grow: 1;\n    font-size: 14px;\n    font-weight: 400;\n    height: 100%;\n    line-height: 20px;\n    overflow: auto;\n    overflow-wrap: normal;\n    outline: none;\n    width: 100%;\n    white-space: pre;\n    /* pre-wrap */\n    word-wrap: normal;\n}\n\n.mokai-gutters {\n    min-height: 0;\n    overflow: hidden;\n    position: relative;\n    width: 44px;\n    user-select: none;\n}\n\n.mokai-lines {\n    bottom: 0px;\n    color: currentColor;\n    font-size: 12px;\n    line-height: 20px;\n    opacity: 0.5;\n    overflow: hidden;\n    padding-right: 16px;\n    position: absolute;\n    right: 0px;\n    text-align: right;\n    top: 0px;\n}\n\n.mokai-lines>div {\n    margin-bottom: 4px;\n    min-height: 16px;\n}\n\n.mokai-lines>div:not(:first-child) {\n    margin-top: 4px;\n}\n\n/* Terrible hack to hide last empty line in editor */\n.mokai-editor .line:last-child,\n.mokai-lines>div:last-child {\n    display: none !important;\n}\n\n/* Editor scrollbar */\n.mokai-editor::-webkit-scrollbar {\n    width: 8px;\n    height: 8px;\n}\n\n.mokai-editor::-webkit-scrollbar-track {\n    background-color: transparent;\n}\n\n.mokai-editor::-webkit-scrollbar-thumb {\n    background-color: currentColor;\n    border-radius: 16px;\n}\n\n.mokai-editor::-webkit-scrollbar-button {\n    display: none;\n}\n\n.mokai-editor::-webkit-scrollbar-corner {\n    background-color: transparent;\n}";
 // src/mokai-theme.css?raw
 var mokai_theme_default = ".mokai-editor::selection {\n    background-color: var(--select-text-bg-color, var(--ui-select-bg));\n}\n\n/* mokai light theme */\n.mokai-light {\n    background-color: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));\n    color: var(--text-color, var(--control-text-color));\n}\n\n.mokai-light .mokai-editor::-webkit-scrollbar-thumb {\n    background-color: #dedfe3;\n}\n\n.mokai-light .mokai-editor::-webkit-scrollbar-thumb:hover {\n    background-color: #cbccd2;\n}\n\n.mokai-light .mokai-lines {\n    /* color: #6cb1c5; */\n    color: #878a98;\n}\n\n.mokai-light .token-operator,\n.mokai-light .token-number,\n.mokai-light .token-unit {\n    color: #e57697;\n}\n\n.mokai-light .token-punctuation,\n.mokai-light .token-property,\n.mokai-light .token-selector-pseudo,\n.mokai-light .token-selector-attr,\n.mokai-light .token-quote,\n.mokai-light .token-code {\n    color: #3a464e;\n}\n\n.mokai-light .token-keyword,\n.mokai-light .token-bullet {\n    color: #b351d9;\n}\n\n.mokai-light .token-constant {\n    color: #20118a;\n}\n\n.mokai-light .token-attribute,\n.mokai-light .token-tag,\n.mokai-light .token-title.function,\n.mokai-light .token-selector-tag,\n.mokai-light .token-section {\n    color: #3a9ff2;\n}\n\n.mokai-light .token-attr,\n.mokai-light .token-selector-class,\n.mokai-light .token-link {\n    color: #f38d00;\n}\n\n.mokai-light .token-string {\n    color: #00a17d;\n}\n\n.mokai-light .token-comment {\n    color: #969896;\n}\n\n/* mokai dark theme */\n.mokai-dark {\n    background-color: #272b3f;\n    color: #aab2d4;\n}\n\n.mokai-dark .mokai-editor::-webkit-scrollbar-thumb {\n    background-color: #99aaff15;\n}\n\n.mokai-dark .mokai-editor::-webkit-scrollbar-thumb:hover {\n    background-color: #99aaff22;\n}\n\n.mokai-dark .mokai-lines {\n    color: #757ca3;\n}\n\n.mokai-dark .token-attr,\n.mokai-dark .token-selector-tag {\n    color: #80d0ff;\n}\n\n.mokai-dark .token-comment,\n.mokai-dark .token-quote {\n    color: #58628d;\n}\n\n.mokai-dark .token-constant,\n.mokai-dark .token-number,\n.mokai-dark .token-bullet,\n.mokai-dark .token-link {\n    color: #ffae80;\n}\n\n.mokai-dark .token-title.function,\n.mokai-dark .token-section {\n    color: #22c1dd;\n}\n\n.mokai-dark .token-attribute,\n.mokai-dark .token-tag,\n.mokai-dark .token-code,\n.mokai-dark .token-strong {\n    color: #6e9af7;\n}\n\n.mokai-dark .token-keyword {\n    color: #af89f5;\n}\n\n.mokai-dark .token-operator,\n.mokai-dark .token-selector-attr {\n    color: #ad388c;\n}\n\n.mokai-dark .token-property,\n.mokai-dark .token-selector-class {\n    color: #bdc7f5;\n}\n\n.mokai-dark .token-selector-pseudo,\n.mokai-dark .token-punctuation,\n.mokai-dark .token-emphasis {\n    color: #8bb3f4;\n}\n\n.mokai-dark .token-string {\n    color: #9bcd65;\n}\n\n.mokai-dark .token-unit {\n    color: #dd556e;\n}\n\n/* MonoBlue theme */\n.mokai-monoblue {\n    background-color: #eef2f6;\n    color: #011e48;\n}\n\n.mokai-monoblue .token-keyword,\n.mokai-monoblue .token-tag,\n.mokai-monoblue .token-selector-tag,\n.mokai-monoblue .token-section {\n    font-weight: bold;\n}\n\n.mokai-monoblue .token-string,\n.mokai-monoblue .token-section {\n    color: #1086ce;\n}\n\n.mokai-monoblue .token-comment {\n    color: #8e9eaf;\n}\n\n.mokai-monoblue .token-code,\n.mokai-monoblue .token-quote,\n.mokai-monoblue .token-tag,\n.mokai-monoblue .token-attr,\n.mokai-monoblue .token-attribute,\n.mokai-monoblue .token-selector-class,\n.mokai-monoblue .token-punctuation {\n    color: #224d84;\n}\n\n.mokai-monoblue .token-bullet {\n    color: #8fc8f3;\n}\n\n/* One Light theme */\n/* Inspired in https://github.com/akamud/vscode-theme-onelight */\n.mokai-one-light {\n    background-color: #fafafa;\n    color: #393c46;\n}\n\n.mokai-one-light .token-keyword {\n    color: #a329a1;\n}\n\n.mokai-one-light .token-string,\n.mokai-one-light .token-attribute {\n    color: #54ac53;\n}\n\n.mokai-one-light .token-constant {\n    color: #0084bd;\n}\n\n.mokai-one-light .token-number,\n.mokai-one-light .token-unit,\n.mokai-one-light .token-selector-class,\n.mokai-one-light .token-selector-attr,\n.mokai-one-light .token-selector-pseudo,\n.mokai-one-light .token-attr {\n    color: #a37000;\n}\n\n.mokai-one-light .token-bullet,\n.mokai-one-light .token-title.function {\n    color: #4279f0;\n}\n\n.mokai-one-light .token-quote,\n.mokai-one-light .token-comment {\n    color: #a3a4a8;\n}\n\n.mokai-one-light .token-section,\n.mokai-one-light .token-tag,\n.mokai-one-light .token-selector-tag {\n    color: #e74a3c;\n}\n\n.mokai-one-light .token-builtin {\n    color: #bb8002;\n}\n\n/* One Dark theme */\n/* Inspired in https://github.com/akamud/vscode-theme-onedark */\n.mokai-one-dark {\n    background-color: #282c34;\n    color: #b6bdc8;\n}\n\n.mokai-one-dark .token-keyword {\n    color: #ca78e2;\n}\n\n.mokai-one-dark .token-string,\n.mokai-one-dark .token-attribute {\n    color: #93bd75;\n}\n\n.mokai-one-dark .token-bullet,\n.mokai-one-dark .token-title.function {\n    color: #62adea;\n}\n\n.mokai-one-dark .token-constant {\n    color: #5cb6c1;\n}\n\n.mokai-one-dark .token-quote,\n.mokai-one-dark .token-comment {\n    color: #5f6672;\n}\n\n.mokai-one-dark .token-number,\n.mokai-one-dark .token-unit,\n.mokai-one-dark .token-selector-class,\n.mokai-one-dark .token-selector-attr,\n.mokai-one-dark .token-selector-pseudo,\n.mokai-one-dark .token-attr {\n    color: #d19761;\n}\n\n.mokai-one-dark .token-section,\n.mokai-one-dark .token-tag,\n.mokai-one-dark .token-selector-tag {\n    color: #e4727b;\n}\n\n.mokai-one-dark .token-builtin {\n    color: #e4b867;\n}\n\n/* Common styles */\n.mokai-light .token-strong,\n.mokai-dark .token-strong,\n.mokai-monoblue .token-strong,\n.mokai-one-light .token-strong,\n.mokai-one-dark .token-strong {\n    font-weight: bold;\n}\n\n.mokai-light .token-emphasis,\n.mokai-dark .token-emphasis,\n.mokai-monoblue .token-emphasis,\n.mokai-one-light .token-emphasis,\n.mokai-one-dark .token-emphasis {\n    font-style: italic;\n}";
 // src/main.ts
@@ -692,13 +786,16 @@ var plugin = { async activate(ctx) {
 		delete: t("delete", "Delete", "删除"),
 		edit: t("edit", "Edit", "编辑"),
 		preview: t("preview", "Preview", "预览"),
+		moveUp: t("moveUp", "Move up", "上移"),
+		moveDown: t("moveDown", "Move down", "下移"),
 		editor: t("editor", "CSS snippet editor", "CSS 片段编辑器"),
 		editorHint: t("editorHint", "The first CSS block comment determines the snippet name.", "第一个 CSS 块注释将作为片段名称。"),
 		editorInitError: t("editorInitError", "Could not initialize the Mokai editor.", "无法初始化 Mokai 编辑器。"),
 		untitled: t("untitled", "Untitled", "未命名"),
 		empty: t("empty", "No snippets yet. Add one with the plus button.", "还没有片段，点击加号创建。"),
 		saveError: t("saveError", "Could not save CSS snippets. Check plugin settings and try again.", "无法保存 CSS 片段，请检查插件设置后重试。"),
-		loadError: t("loadError", "Could not load CSS snippets because the saved data is invalid.", "保存的片段数据无效，无法加载 CSS 片段。")
+		loadError: t("loadError", "Could not load CSS snippets because the saved data is invalid.", "保存的片段数据无效，无法加载 CSS 片段。"),
+		confirmDelete: t("confirmDelete", "Confirm delete", "确认")
 	};
 	let snippets;
 	let selectedId;
