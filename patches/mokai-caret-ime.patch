@@ -1,0 +1,259 @@
+Index: mokai/index.js
+===================================================================
+--- mokai/index.js
++++ mokai/index.js
+@@ -72,9 +72,12 @@
+     return templateElement.content.firstChild;
+ };
+ 
+ export default (parent, options = {}) => {
+-    let prevCode = "", linesCount = -1, focus = false, escKeyPressed = false;
++    let linesCount = -1, focus = false, escKeyPressed = false;
++    // Hold the last committed text separately from the IME's live preedit DOM.
++    let compositionBase;
++    let pendingUndoPosition, pendingRedoPosition;
+     let history = [], historyIndex = -1;
+     const emitter = createEventEmitter();
+     const tab = options?.indentWithTabs ? "\t" : " ".repeat(options.tabSize || 4);
+     const endl = String.fromCharCode(10);
+@@ -92,60 +95,71 @@
+     // 'plaintext-only' mode is not supported in Firefox
+     if (!options?.readOnly && editor.contentEditable !== "plaintext-only") {
+         editor.setAttribute("contenteditable", "true");
+         editor.addEventListener("paste", event => {
++            if (compositionBase !== undefined) return;
++            rememberEditStart();
+             const insertText = event.clipboardData.getData("text/plain");
+             event.preventDefault()
+             // insert text at cursor position
+             const sel = window.getSelection();
+             const range = sel.getRangeAt(0);
+             range.deleteContents();
+             range.insertNode(document.createTextNode(insertText));
+-            update(10);
++            queueInputUpdate(10);
+         });
+     }
+     // Manage code
+-    const setCode = (newCode, wait) => {
++    const setCode = (newCode, wait, position) => {
+         editor.textContent = newCode;
+-        prevCode = editor.textContent || "";
++        if (position !== undefined) {
++            restorePosition(position);
++            pendingRedoPosition = position;
++        }
+         update(wait ?? 50);
+     };
+     const getCode = () => editor.textContent || "";
++    const normalize = code => code.endsWith(endl) ? code : code + endl;
+     const getCodeBefore = () => getCodeBeforeOrAfter(editor, -1);
+     const getCodeAfter = () => getCodeBeforeOrAfter(editor, +1);
+     // Position managers
+     const savePosition = () => {
+         const selection = window.getSelection();
+-        if (selection.rangeCount > 0) {
+-            const range = selection.getRangeAt(0).cloneRange();
+-            range.setStart(editor, 0);
+-            return range.toString().length;
+-        }
+-        return 0;
++        if (!selection.rangeCount) return;
++        const {startContainer, startOffset} = selection.getRangeAt(0);
++        if (!editor.contains(startContainer)) return;
++        const range = document.createRange();
++        range.selectNodeContents(editor);
++        range.setEnd(startContainer, startOffset);
++        return range.toString().length;
+     };
+     const restorePosition = index => {
+-        const selection = window.getSelection();
+-        const pos = getTextNodeAtPosition(editor, index);
+-        selection.removeAllRanges();
+-        const range = new Range();
+-        range.setStart(pos.node, pos.position);
+-        selection.addRange(range);
++        const pos = getTextNodeAtPosition(editor, Math.max(0, Math.min(index, getCode().length)));
++        window.getSelection().collapse(pos.node, pos.position);
+     };
++    const rememberEditStart = () => {
++        if (allowHistory && pendingUndoPosition === undefined) pendingUndoPosition = savePosition();
++    };
++    const queueInputUpdate = wait => {
++        pendingRedoPosition = savePosition();
++        update(wait);
++    };
+     // Debounce code update
+     const update = debounce(() => {
+-        const position = focus && savePosition();
+-        let currentCode = getCode();
+-        if (!currentCode.endsWith(endl)) {
+-            currentCode = currentCode + endl;
+-            editor.textContent = currentCode;
+-        }
++        // A timer from a previous edit can fire after composition starts.
++        // Even reassigning identical HTML destroys the browser's composition range.
++        if (compositionBase !== undefined) return;
++        const position = focus ? savePosition() : undefined;
++        const currentCode = normalize(getCode());
++        if (currentCode !== getCode()) editor.textContent = currentCode;
+         // Record current state in history
+         if (allowHistory && (historyIndex === -1 || history[historyIndex].code !== currentCode)) {
+             history = history.slice(0, historyIndex + 1);
+-            history.push({ code: currentCode, position: position || 0 });
++            history.push({ code: currentCode, position: pendingRedoPosition ?? position, undoPosition: pendingUndoPosition });
+             historyIndex++;
+             (history.length > 50) && (history.shift(), historyIndex--);
+         }
++        pendingUndoPosition = pendingRedoPosition = undefined;
+         if (options.lineNumbers) {
+             const count = Math.max(currentCode.split(endl).length - 1, 1);
+             if (linesCount !== count) {
+                 lines.innerText = Array.from({length: count}, (v, i) => i + 1).join("\n");
+@@ -155,40 +169,68 @@
+         (typeof options.highlight === "function") && (editor.innerHTML = options.highlight(currentCode, options.language || ""));
+         emitter.emit("change", { value: currentCode });
+         (focus && typeof position === "number") && restorePosition(position);
+     });
+-    // Register editor events listeners
++    const moveHistory = redo => {
++        // Handle undo even before the input debounce has recorded the latest edit.
++        if (history[historyIndex]?.code !== normalize(getCode())) update(1);
++        const current = history[historyIndex];
++        const next = historyIndex + (redo ? 1 : -1);
++        const target = history[next];
++        if (!target) return;
++        const position = redo ? target.position : current.undoPosition ?? target.position;
++        historyIndex = next;
++        setCode(target.code, 1, position);
++    };
++    // Normal typing, paste, dictation and IME do not reliably produce keyup.
++    const isComposing = event => compositionBase !== undefined || event.isComposing;
++    editor.addEventListener("compositionstart", () => {
++        if (options?.readOnly) return;
++        rememberEditStart();
++        compositionBase = getCode();
++    });
++    editor.addEventListener("compositionend", () => {
++        if (compositionBase === undefined) return;
++        compositionBase = undefined;
++        queueInputUpdate(250);
++    });
++    editor.addEventListener("beforeinput", event => {
++        if (options?.readOnly || isComposing(event)) return;
++        if (allowHistory && (event.inputType === "historyUndo" || event.inputType === "historyRedo")) {
++            event.preventDefault();
++            moveHistory(event.inputType === "historyRedo");
++        } else {
++            rememberEditStart();
++        }
++    });
++    editor.addEventListener("input", event => {
++        if (!options?.readOnly && !isComposing(event)) queueInputUpdate(250);
++    });
+     editor.addEventListener("keydown", event => {
++        // Enter, Escape, Tab, etc. belong to the IME while choosing a candidate.
++        if (isComposing(event) || event.keyCode === 229) return;
+         emitter.emit("keydown", event);
+         if (!event.defaultPrevented && !options?.readOnly) {
+-            const isZ = event.key.toLowerCase() === "z";
+-            const isY = event.key.toLowerCase() === "y";
+-            // Handle undo and redo shortcuts
+-            if (allowHistory && (event.ctrlKey || event.metaKey) && (isZ || isY)) {
+-                const isRedo = isY || (isZ && event.shiftKey);
+-                const state = isRedo ? history[historyIndex + 1] : history[historyIndex - 1];
+-                if (state) {
+-                    event.preventDefault();
+-                    historyIndex = isRedo ? historyIndex + 1 : historyIndex - 1;
+-                    editor.textContent = state.code;
+-                    update(1);
+-                    restorePosition(state.position);
+-                }
++            const key = event.key.toLowerCase();
++            if (allowHistory && (event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
++                event.preventDefault();
++                event.stopPropagation();
++                moveHistory(key === "y" || event.shiftKey);
+                 return;
+             }
+-            prevCode = getCode();
++            const prevCode = getCode();
+             // Handle inserting new line
+             if (event.key === "Enter" && autoIndent) {
+                 event.preventDefault();
++                rememberEditStart();
+                 const lines = getCodeBefore().split(endl);
+                 const extraLine = /^[)}\]]/.test(getCodeAfter());
+                 const pos = savePosition();
+                 const lastLine = lines[lines.length - 1];
+                 const lastIndentation = (/^([\s]*)/.exec(lastLine))?.[0] || "";
+                 const lastChar = lastLine.trim().slice(-1);
+                 const indentation = lastIndentation + (/[\[\{]/.test(lastChar) ? tab : "");
+-                setCode(prevCode.substring(0, pos) + endl + indentation + (extraLine ? (endl + lastIndentation) : "") + prevCode.substring(pos, prevCode.length), 1);
+-                restorePosition(pos + 1 + indentation.length);
++                setCode(prevCode.substring(0, pos) + endl + indentation + (extraLine ? (endl + lastIndentation) : "") + prevCode.substring(pos, prevCode.length), 1, pos + 1 + indentation.length);
+             }
+             // Handle backspace
+             else if (event.key === "Backspace" || (event.key === "Tab" && !escKeyPressed && event.shiftKey)) {
+                 if (window.getSelection().type === "Caret") {
+@@ -197,18 +239,20 @@
+                     const lines = prevCode.slice(0, pos).split(endl);
+                     const line = lines[lines.length - 1] || ""; 
+                     if (line !== "" && line.trim() === "") {
+                         event.preventDefault();
++                        rememberEditStart();
+                         removeChars = (line.length % tab.length === 0) ? tab.length : line.length % tab.length;
+-                        setCode(prevCode.substring(0, pos - removeChars) + prevCode.substring(pos, prevCode.length), 1);
++                        setCode(prevCode.substring(0, pos - removeChars) + prevCode.substring(pos, prevCode.length), 1, pos - removeChars);
+                     }
+-                    restorePosition(pos - removeChars);
+                 }
+             }
+             // Handle insert tab
+             else if (event.key === "Tab" && !escKeyPressed && !event.shiftKey) {
+                 event.preventDefault();
++                rememberEditStart();
+                 insertText(tab);
++                queueInputUpdate(250);
+             }
+             // Skip closing char
+             else if (addClosing && closeChars.includes(event.key) && getCodeAfter().charAt(0) === event.key) {
+                 event.preventDefault();
+@@ -216,32 +260,28 @@
+             }
+             // Handle closing chars
+             else if (addClosing && openChars.includes(event.key)) {
+                 event.preventDefault();
++                rememberEditStart();
+                 const [start, end] = [getCodeBefore().length, getCodeAfter().length];
+                 const pos = savePosition();
+                 const wrapText = (prevCode.length - start - end > 0) ? prevCode.substring(start, prevCode.length - end) : "";
+-                setCode(prevCode.substring(0, pos - wrapText.length) + event.key + wrapText + closeChars[openChars.indexOf(event.key)] + prevCode.substring(pos, prevCode.length), 1);
+-                restorePosition(pos + 1);
++                setCode(prevCode.substring(0, pos - wrapText.length) + event.key + wrapText + closeChars[openChars.indexOf(event.key)] + prevCode.substring(pos, prevCode.length), 1, pos + 1);
+             }
+             // Save if escape key has been pressed to avoid trapping keyboard focus
+             escKeyPressed = event.key === "Escape";
+         }
+     });
+     editor.addEventListener("keyup", event => {
+-        emitter.emit("keyup", event);
+-        if (!event.defaultPrevented && !options?.readOnly && prevCode !== getCode()) {
+-            return update(250);
+-        }
++        if (!isComposing(event)) emitter.emit("keyup", event);
+     });
+     editor.addEventListener("focus", () => focus = true);
+     editor.addEventListener("blur", () => focus = false);
+     editor.addEventListener("scroll", () => lines.style.top = `-${editor.scrollTop}px`);
+-    editor.addEventListener("paste", () => update(10));
+     // Initialize editor values
+-    options?.value ? setCode(options?.value) : update(1);
++    setCode(options?.value || "", 1);
+     return {
+-        get: () => getCode(),
++        get: () => compositionBase ?? getCode(),
+         set: code => setCode(code || "", 1),
+         on: (eventName, listener) => emitter.on(eventName, listener),
+         off: eventName => emitter.off(eventName),
+     };

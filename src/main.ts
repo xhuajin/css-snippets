@@ -101,7 +101,9 @@ const plugin = {
         uiStyleElement.textContent = `${UI_STYLES}\n${MOKAI_THEME_STYLES}`;
         document.head.append(uiStyleElement);
 
+        let disposed = false;
         function applyEnabledStyles() {
+            if (disposed) return;
             styleElement.textContent = snippets
                 .filter((snippet) => snippet.enabled)
                 .map((snippet) => snippet.content)
@@ -131,6 +133,7 @@ const plugin = {
 
         applyEnabledStyles();
         ctx.onDispose(() => {
+            disposed = true;
             styleElement.remove();
             uiStyleElement.remove();
         });

@@ -25,8 +25,14 @@ npm run build -- --copy
 Use `npm run build` rather than `vp build` to run this post-build step. The host
 SDK is provided by Morz and is not bundled as a runtime dependency.
 
-Mokai is bundled with the plugin from the project dependency; no network access
-is needed to load the editor.
+Mokai is bundled from upstream commit `22aa6c8`, which adds undo/redo. No
+network access is needed to load the editor. Each snippet has its own history
+while the manager view is open, including when switching snippets or toggling
+preview. Closing the view or restarting Morz keeps the saved CSS, not the history.
+
+Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y to redo. The build
+applies `patches/mokai-caret-ime.patch` to the pinned source to restore the
+cursor at the edit and defer highlighting and saving until IME composition ends.
 
 ## RoadMap
 
@@ -36,7 +42,7 @@ is needed to load the editor.
     - [ ] 保存方式（失去焦点自动保存，间隔时间自动保存，手动保存）
     - [ ] 新建 snippet 是否启用
     - [ ] tabsize
-- [ ] 编辑器编辑体验优化：history, keymap, padding-bottom
+- [ ] 编辑器编辑体验优化：keymap, padding-bottom
 - [ ] 检测 snippets 语法是否合法，避免一个 snippets 有语法错误影响所有 snippets
 - [ ] 检查没有 snippets 时的表现。
 - [ ] 响应式布局

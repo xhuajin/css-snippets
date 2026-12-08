@@ -159,9 +159,14 @@ export function registerSnippetView(
             let selectedSnippet = snippets.find(
                 (snippet) => snippet.id === state.selectedId,
             );
-            let codeEditor: MokaiEditor | null = null;
-            let codeEditorSnippetId: string | null = null;
-            let settingCodeEditorValue = false;
+            type SnippetEditor = {
+                snippet: Snippet;
+                editor: MokaiEditor;
+                root: HTMLElement;
+                input: HTMLElement;
+            };
+            const codeEditors = new Map<string, SnippetEditor>();
+            let activeCodeEditor: SnippetEditor | undefined;
             let previewEditor: MokaiEditor | null = null;
 
             function getEditorThemeClass(): string {
@@ -181,6 +186,7 @@ export function registerSnippetView(
                     highlight: (code) => highlightCss(code),
                     className: getEditorThemeClass(),
                     readOnly,
+                    history: !readOnly,
                     value,
                 };
             }
@@ -202,26 +208,67 @@ export function registerSnippetView(
                 throw error;
             }
 
+            function updateEditorTheme(root: HTMLElement | null | undefined) {
+                const isDark = getEditorThemeClass() === "mokai-dark";
+                root?.classList.toggle("mokai-dark", isDark);
+                root?.classList.toggle("mokai-light", !isDark);
+            }
+
             const themeObserver = new MutationObserver(() => {
-                const themeClass = getEditorThemeClass();
-                for (const host of [editorHost, mokaiHost]) {
-                    const mokai = host.querySelector<HTMLElement>(".mokai");
-                    mokai?.classList.toggle(
-                        "mokai-dark",
-                        themeClass === "mokai-dark",
-                    );
-                    mokai?.classList.toggle(
-                        "mokai-light",
-                        themeClass === "mokai-light",
-                    );
-                }
+                updateEditorTheme(
+                    editorHost.querySelector<HTMLElement>(".mokai"),
+                );
+                updateEditorTheme(activeCodeEditor?.root);
             });
             themeObserver.observe(document.body, {
                 attributes: true,
                 attributeFilter: ["class"],
             });
 
+            function withTrailingNewline(value: string): string {
+                return value.endsWith("\n") ? value : value + "\n";
+            }
+
+            function updateSnippetContent(
+                snippet: Snippet,
+                value: string,
+            ): boolean {
+                const content = withTrailingNewline(value);
+                if (content === withTrailingNewline(snippet.content)) return false;
+                snippet.content = content;
+                return true;
+            }
+
+            function flushActiveEditor(): boolean {
+                // Mokai can still have a debounced change pending after the last key.
+                if (!activeCodeEditor || !updateSnippetContent(
+                    activeCodeEditor.snippet,
+                    activeCodeEditor.editor.get(),
+                )) return false;
+                applyEnabledStyles();
+                return true;
+            }
+
+            function releaseCodeEditor(id: string) {
+                const entry = codeEditors.get(id);
+                if (!entry) return;
+                entry.editor.off("change");
+                entry.input.blur();
+                entry.root.remove();
+                codeEditors.delete(id);
+                if (activeCodeEditor === entry) activeCodeEditor = undefined;
+            }
+
             function setEditorDocument() {
+                if (
+                    activeCodeEditor &&
+                    activeCodeEditor.snippet.id !== state.selectedId
+                ) {
+                    activeCodeEditor.input.blur();
+                    flushActiveEditor();
+                    activeCodeEditor.root.remove();
+                    activeCodeEditor = undefined;
+                }
                 selectedSnippet = snippets.find(
                     (snippet) => snippet.id === state.selectedId,
                 );
@@ -251,18 +298,6 @@ export function registerSnippetView(
                 previewEditor?.set(
                     getSnippetCode(selectedSnippet?.content || "").trim(),
                 );
-                if (
-                    codeEditor &&
-                    codeEditorSnippetId !== (selectedSnippet?.id || null)
-                ) {
-                    settingCodeEditorValue = true;
-                    try {
-                        codeEditor.set(selectedSnippet?.content || "");
-                    } finally {
-                        settingCodeEditorValue = false;
-                    }
-                    codeEditorSnippetId = selectedSnippet?.id || null;
-                }
                 const modeLabel = isEditing ? labels.preview : labels.edit;
                 modeButton.replaceChildren(
                     createSvg(
@@ -320,36 +355,41 @@ export function registerSnippetView(
             }
 
             function ensureCodeEditor(): void {
-                if (codeEditor) {
-                    mokaiHost
-                        .querySelector<HTMLElement>(".mokai-editor")
-                        ?.focus();
-                    return;
-                }
+                const snippet = selectedSnippet;
+                if (!snippet) return;
                 try {
-                    codeEditor = createMokai(
-                        mokaiHost,
-                        createMokaiOptions(
-                            selectedSnippet?.content || "",
-                            false,
-                        ),
-                    );
-                    codeEditorSnippetId = selectedSnippet?.id || null;
-                    codeEditor.on("change", ({ value }) => {
-                        if (settingCodeEditorValue) return;
-                        const snippet = snippets.find(
-                            (item) => item.id === state.selectedId,
+                    let entry = codeEditors.get(snippet.id);
+                    if (!entry) {
+                        const host = document.createElement("div");
+                        const editor = createMokai(
+                            host,
+                            createMokaiOptions(snippet.content, false),
                         );
-                        if (!snippet || snippet.content === value) return;
-                        snippet.content = value;
-                        previewEditor?.set(getSnippetCode(value).trim());
-                        applyEnabledStyles();
-                        renderList();
-                        persist();
-                    });
-                    mokaiHost
-                        .querySelector<HTMLElement>(".mokai-editor")
-                        ?.focus();
+                        const root = host.querySelector<HTMLElement>(".mokai");
+                        const input = root?.querySelector<HTMLElement>(
+                            ".mokai-editor",
+                        );
+                        if (!root || !input) {
+                            throw new Error("Missing Mokai editor elements.");
+                        }
+                        entry = { snippet, editor, root, input };
+                        codeEditors.set(snippet.id, entry);
+                        editor.on("change", ({ value }) => {
+                            if (!updateSnippetContent(snippet, value)) return;
+                            if (snippet.id === state.selectedId) {
+                                previewEditor?.set(getSnippetCode(value).trim());
+                            }
+                            applyEnabledStyles();
+                            renderList();
+                            persist();
+                        });
+                    }
+                    if (entry !== activeCodeEditor) {
+                        updateEditorTheme(entry.root);
+                        mokaiHost.replaceChildren(entry.root);
+                        activeCodeEditor = entry;
+                    }
+                    entry.input.focus();
                 } catch (error) {
                     console.error(
                         "[css-snippets] Failed to initialize the Mokai editor:",
@@ -363,6 +403,11 @@ export function registerSnippetView(
 
             modeButton.addEventListener("click", () => {
                 resetDeleteConfirmation();
+                activeCodeEditor?.input.blur();
+                if (flushActiveEditor()) {
+                    renderList();
+                    persist();
+                }
                 isEditing = !isEditing;
                 setEditorDocument();
                 if (isEditing) ensureCodeEditor();
@@ -444,6 +489,7 @@ export function registerSnippetView(
                 if (index < 0) return;
 
                 resetDeleteConfirmation();
+                releaseCodeEditor(snippets[index].id);
                 snippets.splice(index, 1);
                 const nextSnippet =
                     snippets[Math.min(index, snippets.length - 1)] || null;
@@ -602,8 +648,16 @@ export function registerSnippetView(
 
             renderList();
             return () => {
-                codeEditor?.off("change");
-                codeEditor = null;
+                let changed = false;
+                for (const { snippet, editor, input } of codeEditors.values()) {
+                    input.blur();
+                    if (updateSnippetContent(snippet, editor.get())) changed = true;
+                    releaseCodeEditor(snippet.id);
+                }
+                if (changed) {
+                    applyEnabledStyles();
+                    persist();
+                }
                 previewEditor?.off("change");
                 previewEditor = null;
                 mokaiHost.replaceChildren();

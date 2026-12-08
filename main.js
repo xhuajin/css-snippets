@@ -1,4 +1,4 @@
-// node_modules/mokai/index.js
+// \0virtual:patched-mokai
 var createEventEmitter = () => {
 	const listeners = {};
 	return {
@@ -37,15 +37,20 @@ var debounce = (fn) => {
 	};
 };
 var getTextNodeAtPosition = (root, index) => {
-	return {
-		node: document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (el) => {
-			if (index > el.textContent.length) {
-				index = index - el.textContent.length;
-				return NodeFilter.FILTER_REJECT;
-			}
-			return NodeFilter.FILTER_ACCEPT;
-		}).nextNode() || root,
+	const node = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (el) => {
+		if (index > el.textContent.length) {
+			index = index - el.textContent.length;
+			return NodeFilter.FILTER_REJECT;
+		}
+		return NodeFilter.FILTER_ACCEPT;
+	}).nextNode();
+	if (node) return {
+		node,
 		position: index
+	};
+	return {
+		node: root.lastChild || root,
+		position: root.lastChild && root.lastChild.nodeType === Node.TEXT_NODE ? root.lastChild.textContent.length : 0
 	};
 };
 var getEditorTemplate = () => {
@@ -61,13 +66,17 @@ var getEditorTemplate = () => {
 	templateElement.innerHTML = templateContent.join("").trim();
 	return templateElement.content.firstChild;
 };
-var mokai_default = (parent, options = {}) => {
-	let prevCode = "", linesCount = -1, focus = false, escKeyPressed = false;
+var _virtual_patched_mokai_default = (parent, options = {}) => {
+	let linesCount = -1, focus = false, escKeyPressed = false;
+	let compositionBase;
+	let pendingUndoPosition, pendingRedoPosition;
+	let history = [], historyIndex = -1;
 	const emitter = createEventEmitter();
 	const tab = options?.indentWithTabs ? "	" : " ".repeat(options.tabSize || 4);
 	const endl = String.fromCharCode(10);
 	const autoIndent = options?.autoIndent ?? true;
 	const addClosing = options?.addClosing ?? true;
+	const allowHistory = options?.history ?? true;
 	const openChars = `[({"'`, closeChars = `])}"'`;
 	parent.appendChild(getEditorTemplate());
 	const editor = parent.querySelector(".mokai-editor");
@@ -79,42 +88,65 @@ var mokai_default = (parent, options = {}) => {
 	if (!options?.readOnly && editor.contentEditable !== "plaintext-only") {
 		editor.setAttribute("contenteditable", "true");
 		editor.addEventListener("paste", (event) => {
+			if (compositionBase !== void 0) return;
+			rememberEditStart();
 			const insertText = event.clipboardData.getData("text/plain");
 			event.preventDefault();
 			const range = window.getSelection().getRangeAt(0);
 			range.deleteContents();
 			range.insertNode(document.createTextNode(insertText));
-			update(10);
+			queueInputUpdate(10);
 		});
 	}
-	const setCode = (newCode, wait) => {
+	const setCode = (newCode, wait, position) => {
 		editor.textContent = newCode;
-		prevCode = editor.textContent || "";
+		if (position !== void 0) {
+			restorePosition(position);
+			pendingRedoPosition = position;
+		}
 		update(wait ?? 50);
 	};
 	const getCode = () => editor.textContent || "";
+	const normalize = (code) => code.endsWith(endl) ? code : code + endl;
 	const getCodeBefore = () => getCodeBeforeOrAfter(editor, -1);
 	const getCodeAfter = () => getCodeBeforeOrAfter(editor, 1);
 	const savePosition = () => {
-		const range = window.getSelection().getRangeAt(0);
-		range.setStart(editor, 0);
+		const selection = window.getSelection();
+		if (!selection.rangeCount) return;
+		const { startContainer, startOffset } = selection.getRangeAt(0);
+		if (!editor.contains(startContainer)) return;
+		const range = document.createRange();
+		range.selectNodeContents(editor);
+		range.setEnd(startContainer, startOffset);
 		return range.toString().length;
 	};
 	const restorePosition = (index) => {
-		const selection = window.getSelection();
-		const pos = getTextNodeAtPosition(editor, index);
-		selection.removeAllRanges();
-		const range = new Range();
-		range.setStart(pos.node, pos.position);
-		selection.addRange(range);
+		const pos = getTextNodeAtPosition(editor, Math.max(0, Math.min(index, getCode().length)));
+		window.getSelection().collapse(pos.node, pos.position);
+	};
+	const rememberEditStart = () => {
+		if (allowHistory && pendingUndoPosition === void 0) pendingUndoPosition = savePosition();
+	};
+	const queueInputUpdate = (wait) => {
+		pendingRedoPosition = savePosition();
+		update(wait);
 	};
 	const update = debounce(() => {
-		const position = focus && savePosition();
-		let currentCode = getCode();
-		if (!currentCode.endsWith(endl)) {
-			currentCode = currentCode + endl;
-			editor.textContent = currentCode;
+		if (compositionBase !== void 0) return;
+		const position = focus ? savePosition() : void 0;
+		const currentCode = normalize(getCode());
+		if (currentCode !== getCode()) editor.textContent = currentCode;
+		if (allowHistory && (historyIndex === -1 || history[historyIndex].code !== currentCode)) {
+			history = history.slice(0, historyIndex + 1);
+			history.push({
+				code: currentCode,
+				position: pendingRedoPosition ?? position,
+				undoPosition: pendingUndoPosition
+			});
+			historyIndex++;
+			history.length > 50 && (history.shift(), historyIndex--);
 		}
+		pendingUndoPosition = pendingRedoPosition = void 0;
 		if (options.lineNumbers) {
 			const count = Math.max(currentCode.split(endl).length - 1, 1);
 			if (linesCount !== count) {
@@ -124,14 +156,54 @@ var mokai_default = (parent, options = {}) => {
 		}
 		typeof options.highlight === "function" && (editor.innerHTML = options.highlight(currentCode, options.language || ""));
 		emitter.emit("change", { value: currentCode });
-		focus && restorePosition(position);
+		focus && typeof position === "number" && restorePosition(position);
+	});
+	const moveHistory = (redo) => {
+		if (history[historyIndex]?.code !== normalize(getCode())) update(1);
+		const current = history[historyIndex];
+		const next = historyIndex + (redo ? 1 : -1);
+		const target = history[next];
+		if (!target) return;
+		const position = redo ? target.position : current.undoPosition ?? target.position;
+		historyIndex = next;
+		setCode(target.code, 1, position);
+	};
+	const isComposing = (event) => compositionBase !== void 0 || event.isComposing;
+	editor.addEventListener("compositionstart", () => {
+		if (options?.readOnly) return;
+		rememberEditStart();
+		compositionBase = getCode();
+	});
+	editor.addEventListener("compositionend", () => {
+		if (compositionBase === void 0) return;
+		compositionBase = void 0;
+		queueInputUpdate(250);
+	});
+	editor.addEventListener("beforeinput", (event) => {
+		if (options?.readOnly || isComposing(event)) return;
+		if (allowHistory && (event.inputType === "historyUndo" || event.inputType === "historyRedo")) {
+			event.preventDefault();
+			moveHistory(event.inputType === "historyRedo");
+		} else rememberEditStart();
+	});
+	editor.addEventListener("input", (event) => {
+		if (!options?.readOnly && !isComposing(event)) queueInputUpdate(250);
 	});
 	editor.addEventListener("keydown", (event) => {
+		if (isComposing(event) || event.keyCode === 229) return;
 		emitter.emit("keydown", event);
 		if (!event.defaultPrevented && !options?.readOnly) {
-			prevCode = getCode();
+			const key = event.key.toLowerCase();
+			if (allowHistory && (event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+				event.preventDefault();
+				event.stopPropagation();
+				moveHistory(key === "y" || event.shiftKey);
+				return;
+			}
+			const prevCode = getCode();
 			if (event.key === "Enter" && autoIndent) {
 				event.preventDefault();
+				rememberEditStart();
 				const lines = getCodeBefore().split(endl);
 				const extraLine = /^[)}\]]/.test(getCodeAfter());
 				const pos = savePosition();
@@ -139,8 +211,7 @@ var mokai_default = (parent, options = {}) => {
 				const lastIndentation = /^([\s]*)/.exec(lastLine)?.[0] || "";
 				const lastChar = lastLine.trim().slice(-1);
 				const indentation = lastIndentation + (/[\[\{]/.test(lastChar) ? tab : "");
-				setCode(prevCode.substring(0, pos) + endl + indentation + (extraLine ? endl + lastIndentation : "") + prevCode.substring(pos, prevCode.length), 1);
-				restorePosition(pos + 1 + indentation.length);
+				setCode(prevCode.substring(0, pos) + endl + indentation + (extraLine ? endl + lastIndentation : "") + prevCode.substring(pos, prevCode.length), 1, pos + 1 + indentation.length);
 			} else if (event.key === "Backspace" || event.key === "Tab" && !escKeyPressed && event.shiftKey) {
 				if (window.getSelection().type === "Caret") {
 					let removeChars = 0;
@@ -149,39 +220,39 @@ var mokai_default = (parent, options = {}) => {
 					const line = lines[lines.length - 1] || "";
 					if (line !== "" && line.trim() === "") {
 						event.preventDefault();
+						rememberEditStart();
 						removeChars = line.length % tab.length === 0 ? tab.length : line.length % tab.length;
-						setCode(prevCode.substring(0, pos - removeChars) + prevCode.substring(pos, prevCode.length), 1);
+						setCode(prevCode.substring(0, pos - removeChars) + prevCode.substring(pos, prevCode.length), 1, pos - removeChars);
 					}
-					restorePosition(pos - removeChars);
 				}
 			} else if (event.key === "Tab" && !escKeyPressed && !event.shiftKey) {
 				event.preventDefault();
+				rememberEditStart();
 				insertText(tab);
+				queueInputUpdate(250);
 			} else if (addClosing && closeChars.includes(event.key) && getCodeAfter().charAt(0) === event.key) {
 				event.preventDefault();
 				restorePosition(savePosition() + 1);
 			} else if (addClosing && openChars.includes(event.key)) {
 				event.preventDefault();
+				rememberEditStart();
 				const [start, end] = [getCodeBefore().length, getCodeAfter().length];
 				const pos = savePosition();
 				const wrapText = prevCode.length - start - end > 0 ? prevCode.substring(start, prevCode.length - end) : "";
-				setCode(prevCode.substring(0, pos - wrapText.length) + event.key + wrapText + closeChars[openChars.indexOf(event.key)] + prevCode.substring(pos, prevCode.length), 1);
-				restorePosition(pos + 1);
+				setCode(prevCode.substring(0, pos - wrapText.length) + event.key + wrapText + closeChars[openChars.indexOf(event.key)] + prevCode.substring(pos, prevCode.length), 1, pos + 1);
 			}
 			escKeyPressed = event.key === "Escape";
 		}
 	});
 	editor.addEventListener("keyup", (event) => {
-		emitter.emit("keyup", event);
-		if (!event.defaultPrevented && !options?.readOnly && prevCode !== getCode()) return update(250);
+		if (!isComposing(event)) emitter.emit("keyup", event);
 	});
 	editor.addEventListener("focus", () => focus = true);
 	editor.addEventListener("blur", () => focus = false);
 	editor.addEventListener("scroll", () => lines.style.top = `-${editor.scrollTop}px`);
-	editor.addEventListener("paste", () => update(10));
-	options?.value ? setCode(options?.value) : update(1);
+	setCode(options?.value || "", 1);
 	return {
-		get: () => getCode(),
+		get: () => compositionBase ?? getCode(),
 		set: (code) => setCode(code || "", 1),
 		on: (eventName, listener) => emitter.on(eventName, listener),
 		off: (eventName) => emitter.off(eventName)
@@ -465,9 +536,8 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			let isEditing = false;
 			let isDeleteConfirming = false;
 			let selectedSnippet = snippets.find((snippet) => snippet.id === state.selectedId);
-			let codeEditor = null;
-			let codeEditorSnippetId = null;
-			let settingCodeEditorValue = false;
+			const codeEditors = /* @__PURE__ */ new Map();
+			let activeCodeEditor;
 			let previewEditor = null;
 			function getEditorThemeClass() {
 				return document.body.classList.contains("theme-dark") ? "mokai-dark" : "mokai-light";
@@ -480,29 +550,60 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 					highlight: (code) => highlightCss(code),
 					className: getEditorThemeClass(),
 					readOnly,
+					history: !readOnly,
 					value
 				};
 			}
 			try {
-				previewEditor = mokai_default(editorHost, createMokaiOptions(getSnippetCode(selectedSnippet?.content || "").trim(), true));
+				previewEditor = _virtual_patched_mokai_default(editorHost, createMokaiOptions(getSnippetCode(selectedSnippet?.content || "").trim(), true));
 			} catch (error) {
 				console.error("[css-snippets] Failed to initialize the Mokai preview:", error);
 				ctx.ui.notice(labels.editorInitError, { kind: "error" });
 				throw error;
 			}
+			function updateEditorTheme(root) {
+				const isDark = getEditorThemeClass() === "mokai-dark";
+				root?.classList.toggle("mokai-dark", isDark);
+				root?.classList.toggle("mokai-light", !isDark);
+			}
 			const themeObserver = new MutationObserver(() => {
-				const themeClass = getEditorThemeClass();
-				for (const host of [editorHost, mokaiHost]) {
-					const mokai = host.querySelector(".mokai");
-					mokai?.classList.toggle("mokai-dark", themeClass === "mokai-dark");
-					mokai?.classList.toggle("mokai-light", themeClass === "mokai-light");
-				}
+				updateEditorTheme(editorHost.querySelector(".mokai"));
+				updateEditorTheme(activeCodeEditor?.root);
 			});
 			themeObserver.observe(document.body, {
 				attributes: true,
 				attributeFilter: ["class"]
 			});
+			function withTrailingNewline(value) {
+				return value.endsWith("\n") ? value : value + "\n";
+			}
+			function updateSnippetContent(snippet, value) {
+				const content = withTrailingNewline(value);
+				if (content === withTrailingNewline(snippet.content)) return false;
+				snippet.content = content;
+				return true;
+			}
+			function flushActiveEditor() {
+				if (!activeCodeEditor || !updateSnippetContent(activeCodeEditor.snippet, activeCodeEditor.editor.get())) return false;
+				applyEnabledStyles();
+				return true;
+			}
+			function releaseCodeEditor(id) {
+				const entry = codeEditors.get(id);
+				if (!entry) return;
+				entry.editor.off("change");
+				entry.input.blur();
+				entry.root.remove();
+				codeEditors.delete(id);
+				if (activeCodeEditor === entry) activeCodeEditor = void 0;
+			}
 			function setEditorDocument() {
+				if (activeCodeEditor && activeCodeEditor.snippet.id !== state.selectedId) {
+					activeCodeEditor.input.blur();
+					flushActiveEditor();
+					activeCodeEditor.root.remove();
+					activeCodeEditor = void 0;
+				}
 				selectedSnippet = snippets.find((snippet) => snippet.id === state.selectedId);
 				const metadata = selectedSnippet ? getSnippetMetadata(selectedSnippet.content, labels) : {
 					name: labels.untitled,
@@ -518,15 +619,6 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				previewDescription.textContent = metadata.description;
 				previewDescription.hidden = !metadata.description;
 				previewEditor?.set(getSnippetCode(selectedSnippet?.content || "").trim());
-				if (codeEditor && codeEditorSnippetId !== (selectedSnippet?.id || null)) {
-					settingCodeEditorValue = true;
-					try {
-						codeEditor.set(selectedSnippet?.content || "");
-					} finally {
-						settingCodeEditorValue = false;
-					}
-					codeEditorSnippetId = selectedSnippet?.id || null;
-				}
 				const modeLabel = isEditing ? labels.preview : labels.edit;
 				modeButton.replaceChildren(createSvg(isEditing ? [["path", { d: "M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" }], ["circle", {
 					cx: "12",
@@ -554,24 +646,37 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				deleteButton.replaceChildren(deleteIcon, deleteLabel);
 			}
 			function ensureCodeEditor() {
-				if (codeEditor) {
-					mokaiHost.querySelector(".mokai-editor")?.focus();
-					return;
-				}
+				const snippet = selectedSnippet;
+				if (!snippet) return;
 				try {
-					codeEditor = mokai_default(mokaiHost, createMokaiOptions(selectedSnippet?.content || "", false));
-					codeEditorSnippetId = selectedSnippet?.id || null;
-					codeEditor.on("change", ({ value }) => {
-						if (settingCodeEditorValue) return;
-						const snippet = snippets.find((item) => item.id === state.selectedId);
-						if (!snippet || snippet.content === value) return;
-						snippet.content = value;
-						previewEditor?.set(getSnippetCode(value).trim());
-						applyEnabledStyles();
-						renderList();
-						persist();
-					});
-					mokaiHost.querySelector(".mokai-editor")?.focus();
+					let entry = codeEditors.get(snippet.id);
+					if (!entry) {
+						const host = document.createElement("div");
+						const editor = _virtual_patched_mokai_default(host, createMokaiOptions(snippet.content, false));
+						const root = host.querySelector(".mokai");
+						const input = root?.querySelector(".mokai-editor");
+						if (!root || !input) throw new Error("Missing Mokai editor elements.");
+						entry = {
+							snippet,
+							editor,
+							root,
+							input
+						};
+						codeEditors.set(snippet.id, entry);
+						editor.on("change", ({ value }) => {
+							if (!updateSnippetContent(snippet, value)) return;
+							if (snippet.id === state.selectedId) previewEditor?.set(getSnippetCode(value).trim());
+							applyEnabledStyles();
+							renderList();
+							persist();
+						});
+					}
+					if (entry !== activeCodeEditor) {
+						updateEditorTheme(entry.root);
+						mokaiHost.replaceChildren(entry.root);
+						activeCodeEditor = entry;
+					}
+					entry.input.focus();
 				} catch (error) {
 					console.error("[css-snippets] Failed to initialize the Mokai editor:", error);
 					ctx.ui.notice(labels.editorInitError, { kind: "error" });
@@ -581,6 +686,11 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			}
 			modeButton.addEventListener("click", () => {
 				resetDeleteConfirmation();
+				activeCodeEditor?.input.blur();
+				if (flushActiveEditor()) {
+					renderList();
+					persist();
+				}
 				isEditing = !isEditing;
 				setEditorDocument();
 				if (isEditing) ensureCodeEditor();
@@ -634,6 +744,7 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 				const index = snippets.findIndex((snippet) => snippet.id === state.selectedId);
 				if (index < 0) return;
 				resetDeleteConfirmation();
+				releaseCodeEditor(snippets[index].id);
 				snippets.splice(index, 1);
 				const nextSnippet = snippets[Math.min(index, snippets.length - 1)] || null;
 				state.selectedId = nextSnippet ? nextSnippet.id : null;
@@ -736,8 +847,16 @@ function registerSnippetView(ctx, labels, snippets, state, applyEnabledStyles, p
 			});
 			renderList();
 			return () => {
-				codeEditor?.off("change");
-				codeEditor = null;
+				let changed = false;
+				for (const { snippet, editor, input } of codeEditors.values()) {
+					input.blur();
+					if (updateSnippetContent(snippet, editor.get())) changed = true;
+					releaseCodeEditor(snippet.id);
+				}
+				if (changed) {
+					applyEnabledStyles();
+					persist();
+				}
 				previewEditor?.off("change");
 				previewEditor = null;
 				mokaiHost.replaceChildren();
@@ -825,7 +944,9 @@ var plugin = { async activate(ctx) {
 	uiStyleElement.dataset.cssSnippets = "ui";
 	uiStyleElement.textContent = `${styles_default}\n${mokai_theme_default}`;
 	document.head.append(uiStyleElement);
+	let disposed = false;
 	function applyEnabledStyles() {
+		if (disposed) return;
 		styleElement.textContent = snippets.filter((snippet) => snippet.enabled).map((snippet) => snippet.content).filter(Boolean).join("\n\n");
 		document.head.append(styleElement);
 	}
@@ -847,6 +968,7 @@ var plugin = { async activate(ctx) {
 	}
 	applyEnabledStyles();
 	ctx.onDispose(() => {
+		disposed = true;
 		styleElement.remove();
 		uiStyleElement.remove();
 	});
