@@ -6,6 +6,9 @@ import { defineConfig } from "vite-plus";
 
 const mokaiEntry = createRequire(import.meta.url).resolve("mokai");
 const mokaiPatch = fileURLToPath(new URL("./patches/mokai-caret-ime.patch", import.meta.url));
+const preferencesPatch = fileURLToPath(
+  new URL("./patches/mokai-preferences.patch", import.meta.url),
+);
 
 export default defineConfig({
   resolve: { alias: { mokai: "virtual:patched-mokai" } },
@@ -17,10 +20,12 @@ export default defineConfig({
       },
       load(id) {
         if (id !== "\0virtual:patched-mokai") return;
-        this.addWatchFile(mokaiPatch);
-        const code = applyPatch(readFileSync(mokaiEntry, "utf8"), readFileSync(mokaiPatch, "utf8"));
-        if (code === false) {
-          this.error("Could not apply the caret and IME patch to the pinned Mokai source.");
+        let code = readFileSync(mokaiEntry, "utf8");
+        for (const patch of [mokaiPatch, preferencesPatch]) {
+          this.addWatchFile(patch);
+          const patched = applyPatch(code, readFileSync(patch, "utf8"));
+          if (patched === false) this.error(`Could not apply ${patch} to the pinned Mokai source.`);
+          code = patched;
         }
         return code;
       },

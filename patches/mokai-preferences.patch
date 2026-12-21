@@ -1,0 +1,25 @@
+Index: mokai/index.js
+===================================================================
+--- mokai/index.js
++++ mokai/index.js
+@@ -78,9 +78,9 @@
+     let compositionBase;
+     let pendingUndoPosition, pendingRedoPosition;
+     let history = [], historyIndex = -1;
+     const emitter = createEventEmitter();
+-    const tab = options?.indentWithTabs ? "\t" : " ".repeat(options.tabSize || 4);
++    const getTab = () => options?.indentWithTabs ? "\t" : " ".repeat(options.tabSize || 4);
+     const endl = String.fromCharCode(10);
+     const autoIndent = options?.autoIndent ?? true;
+     const addClosing = options?.addClosing ?? true;
+     const allowHistory = options?.history ?? true;
+@@ -209,8 +209,9 @@
+         // Enter, Escape, Tab, etc. belong to the IME while choosing a candidate.
+         if (isComposing(event) || event.keyCode === 229) return;
+         emitter.emit("keydown", event);
+         if (!event.defaultPrevented && !options?.readOnly) {
++            const tab = getTab();
+             const key = event.key.toLowerCase();
+             if (allowHistory && (event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+                 event.preventDefault();
+                 event.stopPropagation();

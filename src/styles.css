@@ -1,165 +1,165 @@
 .plugin-view-header:has(+ .plugin-view-body.snippets-view-body > .morz-css-snippets) {
-    display: none;
+  display: none;
 }
 
 .snippets-view-body {
-    overflow: hidden;
-    padding: 32px 32px 0;
+  overflow: hidden;
+  padding: 32px 32px 0;
 }
 
 .morz-css-snippets {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 36px;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    color: var(--text-color);
-    background: var(--ui-bg);
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 36px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-color);
+  background: var(--ui-bg);
 }
 
 .morz-css-snippets__aside {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .morz-css-snippets__heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    font-family: var(--monospace);
-    color: var(--control-text-color);
-    padding-bottom: 14px;
-    padding-left: 7px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid var(--ui-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-family: var(--monospace);
+  color: var(--control-text-color);
+  padding-bottom: 14px;
+  padding-left: 7px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--ui-border);
 }
 
 .morz-css-snippets__add,
 .morz-css-snippets__toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    width: 24px;
-    height: 18px;
-    padding: 0;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .morz-css-snippets__add svg {
-    width: 18px;
-    height: 18px;
+  width: 18px;
+  height: 18px;
 }
 
 .morz-css-snippets__move svg,
 .morz-css-snippets__delete svg,
 .morz-css-snippets__mode svg {
-    width: 16px;
-    height: 16px;
+  width: 16px;
+  height: 16px;
 }
 
 .morz-css-snippets__list {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-height: 0;
-    padding: 0;
-    overflow-y: scroll;
-    overflow-x: hidden;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 0;
+  overflow-y: scroll;
+  overflow-x: hidden;
 }
 
 .morz-css-snippets__list::-webkit-scrollbar {
-    display: none;
-    width: 0;
+  display: none;
+  width: 0;
 }
 
 .morz-css-snippets__row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 0 7px 7px;
-    border-radius: 4px;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0 7px 7px;
+  border-radius: 4px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
 }
 
 .morz-css-snippets__row.is-selected {
-    background: var(--ui-active);
+  background: var(--ui-active);
 }
 
 .morz-css-snippets__index {
-    font-size: 12px;
-    font-family: var(--monospace);
-    padding: 0;
-    margin: 0;
-    color: var(--control-text-color);
+  font-size: 12px;
+  font-family: var(--monospace);
+  padding: 0;
+  margin: 0;
+  color: var(--control-text-color);
 }
 
 .morz-css-snippets__row.is-selected .morz-css-snippets__index {
-    color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 
 .morz-css-snippets__select {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-    overflow: hidden;
-    color: var(--control-text-color);
-    text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: var(--ui-font);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--control-text-color);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--ui-font);
 }
 
 .morz-css-snippets__row.is-selected .morz-css-snippets__select {
-    color: var(--ui-text);
+  color: var(--ui-text);
 }
 
 .morz-css-snippets__toggle {
-    opacity: 0.55;
+  opacity: 0.55;
 }
 
 .morz-css-snippets__row.is-selected .morz-css-snippets__toggle {
-    color: var(--primary-color, inherit);
-    opacity: 1;
+  color: var(--primary-color, inherit);
+  opacity: 1;
 }
 
 .morz-css-snippets__toggle svg {
-    width: 17px;
-    height: 17px;
+  width: 17px;
+  height: 17px;
 }
 
 .morz-css-snippets__empty {
-    padding: 12px 8px;
-    color: var(--text-muted, inherit);
-    font-size: 0.9em;
+  padding: 12px 8px;
+  color: var(--text-muted, inherit);
+  font-size: 0.9em;
 }
 
 .morz-css-snippets__editor-container {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-    box-sizing: border-box;
-    margin: 0;
-    padding: 4px 20px 0;
-    overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 20px 0;
+  overflow: hidden;
 }
 
 /* .morz-css-snippets__mode {
@@ -178,310 +178,314 @@
 } */
 
 .morz-css-snippets__actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .morz-css-snippets__move,
 .morz-css-snippets__mode,
 .morz-css-snippets__delete {
-    padding: 4px 8px;
-    color: var(--control-text-color);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-    opacity: 0.55;
-    transition:
-        opacity 0.18s ease-in-out,
-        color 0.18s ease-in-out,
-        border-color 0.18s ease-in-out;
-    display: inline-flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 4px;
+  padding: 4px 8px;
+  color: var(--control-text-color);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  opacity: 0.55;
+  transition:
+    opacity 0.18s ease-in-out,
+    color 0.18s ease-in-out,
+    border-color 0.18s ease-in-out;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
 }
 
 .morz-css-snippets__move:hover:not(:disabled),
 .morz-css-snippets__mode:hover:not(:disabled) {
-    opacity: 1;
+  opacity: 1;
 }
 
 .morz-css-snippets__move:disabled,
 .morz-css-snippets__mode:disabled {
-    cursor: default;
-    opacity: 0.25;
+  cursor: default;
+  opacity: 0.25;
 }
 
 .morz-css-snippets__delete:hover:not(:disabled) {
-    opacity: 1;
-    color: #800f17;
+  opacity: 1;
+  color: #800f17;
 }
 
 .morz-css-snippets__delete.is-confirming {
-    opacity: 1;
-    color: #800f17;
+  opacity: 1;
+  color: #800f17;
 }
 
 .morz-css-snippets__delete-label[hidden] {
-    display: none;
+  display: none;
 }
 
 .morz-css-snippets__delete-label {
-    white-space: nowrap;
+  white-space: nowrap;
 }
 
 .morz-css-snippets__move:focus-visible,
 .morz-css-snippets__mode:focus-visible,
 .morz-css-snippets__delete:focus-visible,
 .morz-css-snippets__enabled-badge:focus-visible {
-    outline: 2px solid var(--ui-accent);
-    outline-offset: 2px;
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
 }
 
 .morz-css-snippets__preview-heading {
-    display: flex;
-    align-items: center;
-    gap: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .morz-css-snippets__enabled-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 4px 2px;
-    color: var(--ui-muted);
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    font-family: var(--monospace);
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 4px 2px;
+  color: var(--ui-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--monospace);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
 }
 
 .morz-css-snippets__enabled-badge.is-enabled {
-    color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 
 .morz-css-snippets__enabled-badge:disabled {
-    cursor: default;
+  cursor: default;
 }
 
 .morz-css-snippets__enabled-dot {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    background: currentColor;
-    border-radius: 50%;
-    box-shadow: 0 0 2px 0.5px currentColor;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 2px 0.5px currentColor;
 }
 
 .morz-css-snippets__enabled-badge[hidden] {
-    display: none;
+  display: none;
 }
 
 .morz-css-snippets__mode:hover {
-    opacity: 1;
+  opacity: 1;
 }
 
 .morz-css-snippets__delete:disabled {
-    cursor: default;
-    opacity: 0.5;
+  cursor: default;
+  opacity: 0.5;
 }
 
 .morz-css-snippets__preview-heading {
-    margin: 0;
-    color: var(--ui-text, inherit);
-    font-size: 1.55em;
-    line-height: 1.3;
+  margin: 0;
+  color: var(--ui-text, inherit);
+  font-size: 1.55em;
+  line-height: 1.3;
 }
 
 .morz-css-snippets__preview-description {
-    margin: 0;
-    color: var(--text-muted, var(--control-text-color));
-    white-space: pre-wrap;
+  margin: 0;
+  color: var(--text-muted, var(--control-text-color));
+  white-space: pre-wrap;
 }
 
 .morz-css-snippets__editor-host {
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 .morz-css-snippets__editor-hint {
-    margin: 0;
-    color: var(--text-muted, var(--control-text-color));
-    font-size: 0.9em;
+  margin: 0;
+  color: var(--text-muted, var(--control-text-color));
+  font-size: 0.9em;
 }
 
 .morz-css-snippets__mokai-host {
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    width: 100%;
-    box-sizing: border-box;
-    overflow: auto;
-    background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));
-    border: 1px solid var(--ui-border);
-    border-radius: 10px;
-    margin-top: 12px;
-    color: var(--control-text-color);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--code-block-bg, var(--code-block-background, var(--ui-bg)));
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  margin-top: 12px;
+  color: var(--control-text-color);
 }
 
 .morz-css-snippets__mokai-host .mokai {
-    height: 100%;
-    box-sizing: border-box;
-    padding: 12px 0 0;
-    color: inherit;
-    font-family: var(--monospace);
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 0 0;
+  font-family: var(--monospace);
 }
 
 .morz-css-snippets__mokai-host .mokai-editor {
-    font: inherit;
-    line-height: 20px;
-    white-space: pre;
+  font: inherit;
+  line-height: 20px;
+  white-space: pre;
 }
 
 .morz-css-snippets__mokai-host .mokai-editor::-webkit-scrollbar:horizontal {
-    display: none;
+  display: none;
 }
 
 .morz-css-snippets__editor-host .cm-editor,
 .morz-css-snippets__editor-host .cm-scroller,
 .morz-css-snippets__editor-host .md-plugin-block {
-    background: transparent;
+  background: transparent;
 }
 
 .morz-css-snippets__editor-host .md-plugin-block {
-    border: none;
-    padding: 0;
+  border: none;
+  padding: 0;
 }
 
 .morz-css-snippets__editor-host #write.cc-surface,
 .morz-css-snippets__editor-host #write .cm-editor,
 .morz-css-snippets__editor-host #write .cm-scroller {
-    min-height: 100%;
-    height: 100%;
-    max-height: 100%;
-    background: transparent;
-    border: none;
+  min-height: 100%;
+  height: 100%;
+  max-height: 100%;
+  background: transparent;
+  border: none;
 }
 
 .morz-css-snippets__editor-host .cm-content {
-    padding: 0;
-    font-family: var(--monospace);
-    font-size: 13.5px;
-    line-height: 1.65;
+  padding: 0;
+  font-family: var(--monospace);
+  font-size: 13.5px;
+  line-height: 1.65;
 }
 
-.morz-css-snippets .morz-css-snippets__editor-container .md-math-source-toggle.md-plugin-source-toggle,
+.morz-css-snippets
+  .morz-css-snippets__editor-container
+  .md-math-source-toggle.md-plugin-source-toggle,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-first.md-code-header-line,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-last,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header,
 .morz-css-snippets .morz-css-snippets__editor-container #write .md-code-header .md-code-title {
-    display: none;
+  display: none;
 }
 
 .morz-css-snippets .morz-css-snippets__editor-container #write code {
-    background: transparent;
+  background: transparent;
 }
 
-.editor-pane:has(> section.plugin-view[aria-label="CSS Snippets"]:not([hidden]))+.statusbar :is(.status-diag, .status-words, .status-unresolved, .plugin-status-item) {
-    display: none;
+.editor-pane:has(> section.plugin-view[aria-label="CSS Snippets"]:not([hidden]))
+  + .statusbar
+  :is(.status-diag, .status-words, .status-unresolved, .plugin-status-item) {
+  display: none;
 }
 
 @media (max-width: 560px) {
-    .morz-css-snippets {
-        grid-template-columns: minmax(130px, 36%) minmax(0, 1fr);
-    }
+  .morz-css-snippets {
+    grid-template-columns: minmax(130px, 36%) minmax(0, 1fr);
+  }
 }
 
 /* mokai styles */
 .mokai {
-    display: flex;
-    font-family: var(--monospace);
-    letter-spacing: normal;
-    min-height: 0;
-    padding: 20px;
-    width: 100%;
+  display: flex;
+  font-family: var(--monospace);
+  letter-spacing: normal;
+  min-height: 0;
+  padding: 20px;
+  width: 100%;
 }
 
 .mokai-editor {
-    flex-grow: 1;
-    font-size: 14px;
-    font-weight: 400;
-    height: 100%;
-    line-height: 20px;
-    overflow: auto;
-    overflow-wrap: normal;
-    outline: none;
-    width: 100%;
-    white-space: pre;
-    /* pre-wrap */
-    word-wrap: normal;
+  flex-grow: 1;
+  font-size: 14px;
+  font-weight: 400;
+  height: 100%;
+  line-height: 20px;
+  overflow: auto;
+  overflow-wrap: normal;
+  outline: none;
+  width: 100%;
+  white-space: pre;
+  /* pre-wrap */
+  word-wrap: normal;
 }
 
 .mokai-gutters {
-    min-height: 0;
-    overflow: hidden;
-    position: relative;
-    width: 44px;
-    user-select: none;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  width: 44px;
+  user-select: none;
 }
 
 .mokai-lines {
-    bottom: 0px;
-    color: currentColor;
-    font-size: 12px;
-    line-height: 20px;
-    opacity: 0.5;
-    overflow: hidden;
-    padding-right: 16px;
-    position: absolute;
-    right: 0px;
-    text-align: right;
-    top: 0px;
+  bottom: 0px;
+  color: currentColor;
+  font-size: 12px;
+  line-height: 20px;
+  opacity: 0.5;
+  overflow: hidden;
+  padding-right: 16px;
+  position: absolute;
+  right: 0px;
+  text-align: right;
+  top: 0px;
 }
 
-.mokai-lines>div {
-    margin-bottom: 4px;
-    min-height: 16px;
+.mokai-lines > div {
+  margin-bottom: 4px;
+  min-height: 16px;
 }
 
-.mokai-lines>div:not(:first-child) {
-    margin-top: 4px;
+.mokai-lines > div:not(:first-child) {
+  margin-top: 4px;
 }
 
 /* Terrible hack to hide last empty line in editor */
 .mokai-editor .line:last-child,
-.mokai-lines>div:last-child {
-    display: none !important;
+.mokai-lines > div:last-child {
+  display: none !important;
 }
 
 /* Editor scrollbar */
 .mokai-editor::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  width: 8px;
+  height: 8px;
 }
 
 .mokai-editor::-webkit-scrollbar-track {
-    background-color: transparent;
+  background-color: transparent;
 }
 
 .mokai-editor::-webkit-scrollbar-thumb {
-    background-color: currentColor;
-    border-radius: 16px;
+  background-color: currentColor;
+  border-radius: 16px;
 }
 
 .mokai-editor::-webkit-scrollbar-button {
-    display: none;
+  display: none;
 }
 
 .mokai-editor::-webkit-scrollbar-corner {
-    background-color: transparent;
+  background-color: transparent;
 }

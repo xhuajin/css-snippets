@@ -5,7 +5,8 @@
   "scripts": {
     "build": "vp build && node scripts/copy-entry.mjs",
     "check": "vp check src scripts vite.config.ts package.json tsconfig.json README.md",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:settings": "node --test scripts/settings.test.mjs"
   },
   "dependencies": {
     "mokai": "https://codeload.github.com/jmjuanes/mokai/tar.gz/22aa6c8de34fcd5f2d892675784f37cd5e4bc853"
