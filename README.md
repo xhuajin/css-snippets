@@ -2,6 +2,8 @@
 
 CSS Snippets is a Morz Native SDK plugin. Its TypeScript source is built into the CommonJS `main.js` entry point expected by the host.
 
+![](./assets/screenshot.png)
+
 ## Development
 
 Install dependencies with Vite+:
@@ -35,28 +37,14 @@ Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y to redo. The build
 applies `patches/mokai-caret-ime.patch` to the pinned source to restore the
 cursor at the edit and defer highlighting and saving until IME composition ends.
 
-## Settings / ??
-
-The plugin settings panel contains only editor preferences: syntax theme, Tab size,
-and whether new snippets start enabled. Snippet content saves automatically every
-10 seconds and whenever the editor loses focus. CSS continues to apply live while
-editing; selection, enable toggles, and ordering persist independently.
-
-????????????????????Tab ????????????????
-????? 10 ?????????????????????? CSS ???????
-??????????????
-
-Run `npm run test:settings` after building to verify persistence and SDK settings
-integration with a simulated host. This does not replace testing in Morz.
-
 ## RoadMap
 
 - [x] 基础功能实现：样式添加到 head，css-snippets 面板
 - [x] 设置面板：
-  - [x] 语法高亮主题
-  - [x] 保存方式（失去焦点自动保存，间隔时间自动保存，手动保存）
-  - [x] 新建 snippet 是否启用
-  - [x] tabsize
+    - [x] 语法高亮主题
+    - [x] 保存方式（失去焦点自动保存，间隔时间自动保存，手动保存）
+    - [x] 新建 snippet 是否启用
+    - [x] tabsize
 - [ ] 编辑器编辑体验优化：keymap, padding-bottom
 - [ ] 检测 snippets 语法是否合法，避免一个 snippets 有语法错误影响所有 snippets
 - [ ] 检查没有 snippets 时的表现。
